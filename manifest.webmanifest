@@ -1,15 +1,14 @@
 {
-  "name": "Music Tiles",
+  "name": "Music Tiles — Play the Beat",
   "short_name": "Music Tiles",
+  "description": "Choisis une musique YouTube et joue au jeu de rythme.",
   "start_url": "./",
+  "scope": "./",
   "display": "standalone",
-  "background_color": "#090817",
-  "theme_color": "#090817",
+  "orientation": "portrait",
+  "background_color": "#080914",
+  "theme_color": "#080914",
   "icons": [
-    {
-      "src": "./icon.svg",
-      "sizes": "any",
-      "type": "image/svg+xml"
-    }
+    {"src":"./icon.svg","sizes":"any","type":"image/svg+xml","purpose":"any maskable"}
   ]
 }
