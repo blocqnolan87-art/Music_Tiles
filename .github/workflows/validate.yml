@@ -27,4 +27,4 @@ jobs:
         run: node --check /tmp/music-tiles-inline.js
       - name: Check required runtime safeguards
         run: |
-          node -e "const fs=require('node:fs');const h=fs.readFileSync('index.html','utf8');for(const s of ['yt.getCurrentTime()','spawnMediaTime','YT.PlayerState.BUFFERING','if(running||waitingForPlayback)endGame','strict-origin-when-cross-origin'])if(!h.includes(s))throw new Error('Missing safeguard: '+s);if(/\\beval\\s*\\(|new\\s+Function\\s*\\(/.test(h))throw new Error('Dynamic code execution found');console.log('Runtime safeguard checks passed');"
+          node -e "const fs=require('node:fs');const h=fs.readFileSync('index.html','utf8');for(const s of ['yt.getCurrentTime()','function getMediaTime()','spawnTime=getMediaTime()','getMediaTime()-t.spawnMediaTime','YT.PlayerState.BUFFERING','if(running||waitingForPlayback)endGame','strict-origin-when-cross-origin',"'REPRENDRE',()=>pauseGame()"])if(!h.includes(s))throw new Error('Missing safeguard: '+s);if(/\\beval\\s*\\(|new\\s+Function\\s*\\(/.test(h))throw new Error('Dynamic code execution found');console.log('Runtime safeguard checks passed');"
