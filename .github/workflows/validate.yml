@@ -25,7 +25,7 @@ jobs:
           node <<'NODE'
           const fs = require('node:fs');
           const html = fs.readFileSync('index.html', 'utf8');
-          const scripts = [...html.matchAll(/<script(?:\\s[^>]*)?>([\\s\\S]*?)<\\/script>/g)];
+          const scripts = [...html.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/g)];
           if (scripts.length !== 1) throw new Error('Expected exactly one inline script, found ' + scripts.length);
           fs.writeFileSync('/tmp/music-tiles-inline.js', scripts[0][1]);
           NODE
@@ -52,7 +52,7 @@ jobs:
           for (const item of required) {
             if (!html.includes(item)) throw new Error('Missing safeguard: ' + item);
           }
-          if (/\\beval\\s*\\(|new\\s+Function\\s*\\(/.test(html)) {
+          if (/\beval\s*\(|new\s+Function\s*\(/.test(html)) {
             throw new Error('Dynamic code execution found');
           }
           for (const id of ['query','searchBtn','apiKey','saveKey','forgetKey','player','bpm','difficulty','tapTempoBtn','startBtn','pauseBtn','stage','tiles','overlay','score','combo','accuracy','best']) {
