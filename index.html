@@ -536,7 +536,7 @@ function refreshStats(){
  const total=hits+misses;$('accuracy').textContent=total?Math.round(hits/total*100)+'%':'100%';
  const best=Number(storageGet(BEST)||storageGet('musicTilesBestV1')||0);$('best').textContent=Math.max(best,score).toLocaleString('fr-FR');
 }
-function clearTiles(){for(const t of tiles)t.el.remove();tiles=[]}
+function clearTiles(){for(const t of tiles)t.el.remove();tiles=[];heldLanes.clear()}
 function resetStats(){score=0;combo=0;hits=0;misses=0;beat=0;refreshStats();$('feedback').textContent='Bonne chance !'}
 function startGame(){
  if(!videoId||(!localAudioMode&&!ytReady)){status('Choisis un morceau ou importe un fichier audio.');return}
@@ -642,8 +642,8 @@ function hit(lane){
  const quality=delta<(mode==='hard'?18:25)?'PERFECT':delta<(mode==='hard'?34:48)?'SUPER':'GOOD';t.el.classList.add(quality.toLowerCase());t.el.remove();tiles=tiles.filter(x=>x!==t);hits++;combo++;score+=quality==='PERFECT'?150:quality==='SUPER'?110:80;if(!localAudioMode)playTileTone(lane,quality);refreshStats();$('feedback').textContent=quality+' · '+combo+' COMBO'+(combo%10===0?' 🔥':'');
  const best=Number(storageGet(BEST)||storageGet('musicTilesBestV1')||0);if(score>best){storageSet(BEST,score);$('best').textContent=score.toLocaleString('fr-FR')}
 }
-function releaseLane(lane){const t=tiles.find(x=>x.lane===lane&&x.holding);if(!t)return;if(t.holdEndMediaTime-getMediaTime()>.075){t.holding=false;t.el.classList.remove('holding');combo=0;misses++;refreshStats();endGame('Tu as relâché une tuile trop tôt');}}
-document.querySelectorAll('#hitgrid button').forEach(b=>{b.addEventListener('pointerdown',e=>{e.preventDefault();hit(Number(b.dataset.lane))});b.addEventListener('pointerup',()=>releaseLane(Number(b.dataset.lane)));b.addEventListener('pointercancel',()=>releaseLane(Number(b.dataset.lane)));});
+function releaseLane(lane){const t=tiles.find(x=>x.lane===lane&&x.holding);if(!t)return;if(paused)return;if(t.holdEndMediaTime-getMediaTime()>.075){t.holding=false;t.el.classList.remove('holding');heldLanes.delete(lane);combo=0;misses++;refreshStats();endGame('Tu as relâché une tuile trop tôt');}}
+document.querySelectorAll('#hitgrid button').forEach(b=>{b.addEventListener('pointerdown',e=>{e.preventDefault();try{b.setPointerCapture(e.pointerId)}catch(_){}hit(Number(b.dataset.lane))});b.addEventListener('pointerup',()=>releaseLane(Number(b.dataset.lane)));b.addEventListener('pointercancel',()=>releaseLane(Number(b.dataset.lane)));});
 const lanes={d:0,f:1,j:2,k:3};document.addEventListener('keydown',e=>{if(e.repeat)return;const lane=lanes[e.key.toLowerCase()];if(lane!==undefined&&!/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName)){e.preventDefault();heldLanes.add(lane);hit(lane)}if(e.code==='Space'&&!/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName)){e.preventDefault();pauseGame()}});
 document.addEventListener('keyup',e=>{const lane=lanes[e.key.toLowerCase()];if(lane!==undefined){releaseLane(lane);heldLanes.delete(lane)}});
 $('startBtn').addEventListener('click',startGame);$('pauseBtn').addEventListener('click',pauseGame);$('stopBtn').addEventListener('click',()=>endGame('Partie arrêtée'));$('restartBtn').addEventListener('click',()=>{if(videoId)startGame()});
