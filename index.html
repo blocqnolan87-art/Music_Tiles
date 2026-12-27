@@ -315,7 +315,8 @@ $('audioFile').addEventListener('change',async()=>{
   audioChartCursor=0;audioChartReady=true;
   const bpm=Math.max(60,Math.min(220,Number($('bpm').value)||120));audioChartTravel=(60000/bpm*3)/1000;
   const minutes=Math.floor(decoded.duration/60),seconds=Math.round(decoded.duration%60).toString().padStart(2,'0');
-  $('audioStatus').textContent='Partition prête · '+audioChart.length+' notes · '+minutes+':'+seconds+' · basses, percussions, médiums et aigus analysés. '+(maxChord===1?'Mode Détente : une note à la fois.':'Les accents simultanés peuvent créer des accords.');
+  const holdCount=audioChart.filter(event=>event.duration>.20).length,chordCount=audioChart.filter(event=>event.accent).length;
+  $('audioStatus').textContent='Partition prête · '+audioChart.length+' notes · '+holdCount+' longues · '+chordCount+' notes d’accord · '+minutes+':'+seconds+' · quatre bandes de fréquences analysées.';
   $('startBtn').disabled=false;$('restartBtn').disabled=false;
   status('Morceau analysé : '+audioChart.length+' notes synchronisées sont prêtes.');
  }catch(error){
