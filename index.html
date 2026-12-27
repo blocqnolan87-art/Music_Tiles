@@ -206,7 +206,7 @@ summary{font-size:12px}
 </div>
 <div class="feedback" id="feedback">En attente de ton morceau…</div>
 <div class="game-controls"><button class="btn secondary" id="restartBtn" disabled>↻ RECOMMENCER</button><button class="btn ghost" id="stopBtn" disabled>■ ARRÊTER</button></div>
-<p class="game-note">iPhone : touche les quatre colonnes. Clavier : D · F · J · K. Les quatre voies correspondent aux bandes de fréquences détectées dans le morceau. Une tuile ratée ou une mauvaise touche arrête immédiatement la musique et la partie. Avec un fichier audio importé, une partition est d’abord calculée à partir des attaques réelles dans les basses, médiums et aigus : les tuiles sont ensuite envoyées en avance pour arriver sur ces sons, avec des doubles notes sur les accents simultanés. Aucun instrument synthétique ne se superpose. Le mode YouTube conserve le gameplay au BPM choisi.</p>
+<p class="game-note">iPhone : touche les quatre colonnes. Clavier : D · F · J · K. Les quatre voies correspondent aux basses, bas-médiums, hauts-médiums et aigus analysés dans le morceau. Une tuile ratée ou une mauvaise touche arrête immédiatement la musique et la partie. Avec un fichier audio importé, une partition est d’abord calculée à partir des attaques réelles dans les basses, médiums et aigus : les tuiles sont ensuite envoyées en avance pour arriver sur ces sons, avec des doubles notes sur les accents simultanés. Aucun instrument synthétique ne se superpose. Le mode YouTube conserve le gameplay au BPM choisi.</p>
 </section>
 <footer class="bottom">MUSIC TILES · Fait pour jouer · Les vidéos restent hébergées et diffusées par YouTube.<br>Certains contenus peuvent refuser la lecture intégrée selon les restrictions de leur propriétaire.</footer>
 </main>
@@ -217,11 +217,12 @@ const KEY='musicTilesYouTubeKeyV1',BEST='musicTilesBestV2',BPM_KEY='musicTilesBp
 let yt=null,ytReady=false,videoId='',videoTitle='',videoThumb='',localAudioMode=false,localAudioUrl='',audioSourceNode=null,analyser=null,frequencyData=null,lastAudioHit=0,energyFloor=0,energyPeak=0,running=false,paused=false,raf=0,lastFrame=0,lastSpawn=0,tiles=[],score=0,combo=0,hits=0,misses=0,beat=0,spawnEvery=500,travelMs=1450,spawnTimer=0;
 let currentVibe='cosmic',vibeLabel='Ambiance cosmique',vibeHint='Palette néon par défaut';
 let waitingForPlayback=false,audioCtx=null,lastScheduledBeat=-1,gameStartMediaTime=0,beatOffset=0,tapTimes=[],soundEnabled=false;
-let audioChart=[],audioChartCursor=0,audioChartReady=false,audioChartTravel=1.5;
+let audioChart=[],audioChartCursor=0,audioChartReady=false,audioChartTravel=1.5,audioAnalysisToken=0;
 function getMediaTime(){try{if(localAudioMode)return Math.max(0,Number($('localAudio').currentTime)||0);return ytReady&&yt?Math.max(0,Number(yt.getCurrentTime())||0):0}catch(error){return 0}}
 $('audioFile').addEventListener('change',async()=>{
  const file=$('audioFile').files?.[0];if(!file)return;
  if(!file.type.startsWith('audio/')){$('audioStatus').textContent='Ce fichier ne semble pas être un fichier audio.';return}
+ const token=++audioAnalysisToken;
  if(running||paused||waitingForPlayback)endGame('Nouveau morceau chargé');
  if(ytReady&&yt)yt.pauseVideo();
  if(localAudioUrl)URL.revokeObjectURL(localAudioUrl);
@@ -231,20 +232,23 @@ $('audioFile').addEventListener('change',async()=>{
  songArrangement=makeArrangement(videoTitle,videoId,detectVibe(videoTitle));applyVibe(detectVibe(videoTitle));
  $('selected').hidden=false;$('selectedThumb').style.display='none';$('selectedTitle').textContent=videoTitle;
  $('startBtn').disabled=true;$('restartBtn').disabled=true;
- $('audioStatus').textContent='Analyse du morceau en cours… préparation des notes et des changements de rythme.';
- status('Analyse audio : création d’une partition synchronisée…');
+ $('audioStatus').textContent='Analyse du morceau en cours… détection des attaques dans quatre bandes de fréquences.';
+ status('Analyse audio : création de la partition…');
  try{
   if(!audioCtx)audioCtx=new (window.AudioContext||window.webkitAudioContext)();
   const decoded=await audioCtx.decodeAudioData(await file.arrayBuffer());
+  if(token!==audioAnalysisToken)return;
   const Offline=window.OfflineAudioContext||window.webkitOfflineAudioContext;
   if(!Offline)throw new Error('Analyse hors ligne non prise en charge par ce navigateur.');
-  const analysisRate=Math.min(22050,decoded.sampleRate);const offline=new Offline(3,Math.ceil(decoded.duration*analysisRate),analysisRate);
+  const analysisRate=Math.min(22050,decoded.sampleRate);
+  const offline=new Offline(4,Math.ceil(decoded.duration*analysisRate),analysisRate);
   const source=offline.createBufferSource();source.buffer=decoded;
-  const merger=offline.createChannelMerger(3);
+  const merger=offline.createChannelMerger(4);
   const filters=[
-   {type:'lowpass',frequency:190,q:.7},
-   {type:'bandpass',frequency:1250,q:.65},
-   {type:'highpass',frequency:3600,q:.7}
+   {type:'lowpass',frequency:170,q:.72},
+   {type:'bandpass',frequency:420,q:.72},
+   {type:'bandpass',frequency:1450,q:.72},
+   {type:'highpass',frequency:3600,q:.72}
   ];
   filters.forEach((spec,index)=>{
    const filter=offline.createBiquadFilter();filter.type=spec.type;filter.frequency.value=spec.frequency;filter.Q.value=spec.q;
@@ -252,55 +256,68 @@ $('audioFile').addEventListener('change',async()=>{
   });
   merger.connect(offline.destination);source.start(0);
   const bands=await offline.startRendering();
-  const channels=[bands.getChannelData(0),bands.getChannelData(1),bands.getChannelData(2)];
-  const sampleRate=bands.sampleRate,windowSize=Math.max(512,Math.floor(sampleRate*.035)),hop=Math.max(256,Math.floor(sampleRate*.023));
-  const fluxes=[[],[],[]],rms=[0,0,0],baseline=[.0008,.0008,.0008];
+  if(token!==audioAnalysisToken)return;
+  const channels=Array.from({length:4},(_,i)=>bands.getChannelData(i));
+  const sampleRate=bands.sampleRate,windowSize=Math.max(512,Math.floor(sampleRate*.032)),hop=Math.max(256,Math.floor(sampleRate*.020));
+  const fluxes=Array.from({length:4},()=>[]);
   for(let start=0;start+windowSize<bands.length;start+=hop){
-   for(let band=0;band<3;band++){
+   for(let band=0;band<4;band++){
     const data=channels[band];let sum=0;
     for(let k=0;k<windowSize;k+=2){const v=data[start+k];sum+=v*v}
-    rms[band]=Math.sqrt(sum/(windowSize/2));
-    const previous=fluxes[band].length?fluxes[band][fluxes[band].length-1].rms:0;
-    const flux=Math.max(0,rms[band]-previous);
-    fluxes[band].push({time:start/sampleRate,rms:rms[band],flux,threshold:Math.max(.0018,baseline[band]*1.65)});
-    baseline[band]=baseline[band]*.965+flux*.035;
+    const level=Math.sqrt(sum/(windowSize/2));
+    const rows=fluxes[band],previous=rows.length?rows[rows.length-1].level:0;
+    rows.push({time:start/sampleRate,level,flux:Math.max(0,level-previous)});
    }
   }
   const candidates=[];
-  for(let band=0;band<3;band++){
-   const rows=fluxes[band];
+  for(let band=0;band<4;band++){
+   const rows=fluxes[band],positive=rows.map(row=>row.flux).filter(value=>value>0).sort((a,b)=>a-b);
+   if(!positive.length)continue;
+   const quantile=p=>positive[Math.min(positive.length-1,Math.floor((positive.length-1)*p))];
+   const threshold=Math.max(quantile(.62)*1.38,quantile(.86)*.34,.00012);
+   let lastPeak=-1;
    for(let i=2;i<rows.length-2;i++){
     const row=rows[i],localMax=row.flux>=rows[i-1].flux&&row.flux>rows[i+1].flux;
-    if(localMax&&row.flux>row.threshold)candidates.push({time:row.time,band,flux:row.flux,threshold:row.threshold});
+    const prominence=row.flux-Math.max(rows[i-2].flux,rows[i+2].flux)*.28;
+    if(localMax&&row.flux>threshold&&prominence>threshold*.38&&row.time-lastPeak>=.105){
+     candidates.push({time:row.time,band,flux:row.flux});lastPeak=row.time;
+    }
    }
   }
   candidates.sort((a,b)=>a.time-b.time||b.flux-a.flux);
+  const difficulty=$('difficulty').value;
+  const groupingWindow=.055,minGap=difficulty==='easy'?.155:difficulty==='hard'?.082:.112,maxChord=difficulty==='easy'?1:2;
   const groups=[];
   for(const candidate of candidates){
    const last=groups[groups.length-1];
-   if(last&&candidate.time-last.time<.085){
+   if(last&&candidate.time-last.time<=groupingWindow){
     if(!last.items.some(item=>item.band===candidate.band))last.items.push(candidate);
    }else groups.push({time:candidate.time,items:[candidate]});
   }
   const selectedGroups=[];
   for(const group of groups){
-   if(selectedGroups.length&&group.time-selectedGroups[selectedGroups.length-1].time<.105)continue;
+   const previous=selectedGroups[selectedGroups.length-1];
+   if(previous&&group.time-previous.time<minGap){
+    if(group.items[0].flux>previous.items[0].flux*1.35)selectedGroups[selectedGroups.length-1]=group;
+    continue;
+   }
    group.items.sort((a,b)=>b.flux-a.flux);selectedGroups.push(group);
   }
   audioChart=[];
   for(const group of selectedGroups){
-   group.items.slice(0,2).forEach((event,index)=>{
-    const lane=event.band===0?0:event.band===1?(Math.floor(group.time*3)%2?2:1):3;
-    audioChart.push({time:group.time,lane,accent:index>0});
+   group.items.slice(0,maxChord).forEach((event,index)=>{
+    audioChart.push({time:group.time,lane:event.band,accent:index>0});
    });
   }
-  audioChart.sort((a,b)=>a.time-b.time);
+  audioChart.sort((a,b)=>a.time-b.time||a.lane-b.lane);
   audioChartCursor=0;audioChartReady=true;
   const bpm=Math.max(60,Math.min(220,Number($('bpm').value)||120));audioChartTravel=(60000/bpm*3)/1000;
-  $('audioStatus').textContent='Partition prête : '+audioChart.length+' notes détectées sur '+Math.round(decoded.duration)+' s. Les tuiles suivent les attaques réelles du morceau, avec des doubles notes quand plusieurs bandes frappent ensemble.';
+  const minutes=Math.floor(decoded.duration/60),seconds=Math.round(decoded.duration%60).toString().padStart(2,'0');
+  $('audioStatus').textContent='Partition prête · '+audioChart.length+' notes · '+minutes+':'+seconds+' · basses, percussions, médiums et aigus analysés. '+(maxChord===1?'Mode Détente : une note à la fois.':'Les accents simultanés peuvent créer des doubles notes.');
   $('startBtn').disabled=false;$('restartBtn').disabled=false;
-  status('Morceau analysé. '+audioChart.length+' notes synchronisées sont prêtes.');
+  status('Morceau analysé : '+audioChart.length+' notes synchronisées sont prêtes.');
  }catch(error){
+  if(token!==audioAnalysisToken)return;
   audioChartReady=false;$('audioStatus').textContent='Analyse impossible : '+error.message;
   status('Impossible de préparer la partition audio. Essaie un fichier MP3, WAV ou M4A.');
  }
