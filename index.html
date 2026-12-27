@@ -305,12 +305,15 @@ $('audioFile').addEventListener('change',async()=>{
    const rows=fluxes[band],positive=rows.map(row=>row.flux).filter(value=>value>0).sort((a,b)=>a-b);
    if(!positive.length)continue;
    const quantile=p=>positive[Math.min(positive.length-1,Math.floor((positive.length-1)*p))];
-   const threshold=Math.max(quantile(.62)*1.38,quantile(.86)*.34,.00012);
+   const globalThreshold=Math.max(quantile(.62)*.92,quantile(.86)*.24,.000075);
    let lastPeak=-1;
    for(let i=2;i<rows.length-2;i++){
     const row=rows[i],localMax=row.flux>=rows[i-1].flux&&row.flux>rows[i+1].flux;
+    const history=rows.slice(Math.max(0,i-36),i).map(item=>item.flux).sort((a,b)=>a-b);
+    const localFloor=history.length?history[Math.floor(history.length*.55)]:0;
+    const threshold=Math.max(globalThreshold,localFloor*2.15,.000075);
     const prominence=row.flux-Math.max(rows[i-2].flux,rows[i+2].flux)*.28;
-    if(localMax&&row.flux>threshold&&prominence>threshold*.38&&row.time-lastPeak>=.105){
+    if(localMax&&row.flux>threshold&&prominence>threshold*.30&&row.time-lastPeak>=.052){
      candidates.push({time:row.time,band,flux:row.flux});lastPeak=row.time;
     }
    }
@@ -388,39 +391,49 @@ function estimateChartTempo(groups){
  return best.score>=intervals.length*.22?best.bpm:null;
 }
 function buildAudioChart(){
- const difficulty=$('difficulty').value,minGap=difficulty==='easy'?.115:difficulty==='hard'?.068:.088,maxChord=difficulty==='easy'?1:difficulty==='hard'?3:2;
- const selected=[];
- for(const group of audioChartGroups){
-  const previous=selected[selected.length-1];
-  if(previous&&group.time-previous.time<minGap){
-   if(group.items[0].flux>previous.items[0].flux*1.35)selected[selected.length-1]=group;
-   continue;
-  }
-  selected.push(group);
- }
+ const difficulty=$('difficulty').value,maxChord=difficulty==='easy'?1:difficulty==='hard'?3:2;
+ // Ne supprime plus des groupes entiers lorsqu'ils sont rapprochés : les doubles croches et les fills rapides restent jouables.
+ const minEventGap=difficulty==='easy'?.092:difficulty==='hard'?.038:.058;
  audioChart=[];
- for(const group of selected)group.items.slice(0,maxChord).forEach((event,index)=>{
-  const duration=Math.min(difficulty==='hard'?1.35:difficulty==='normal'?1.05:.75,event.duration||0);
-  const role=event.band===0?'bass':event.band===1?(duration<.18?'impact':'bass'):event.band===2?(duration<.16?'impact':'melody'):(duration<.18?'impact':'texture');
-  const segment=Math.min(7,Math.max(0,Math.floor(group.time/Math.max(.001,($('localAudio').duration||1)/8))));
-  const profile=audioLaneProfiles[segment]||[0,1,2,3];
-  let lane=profile[event.band]??event.band;
-  const intensity=event.flux/(Math.max(.000001,...group.items.map(item=>item.flux)));
-  if(intensity>.82&&group.items.length===1)lane=(lane+(audioFingerprint%3===0?1:audioFingerprint%3===1?3:0))%4;
-  audioChart.push({time:group.time,lane,accent:index>0,duration,role,sourceBand:event.band});
- });
+ for(const group of audioChartGroups){
+  const chosen=group.items.slice().sort((a,b)=>b.flux-a.flux).slice(0,maxChord);
+  const usedLanes=new Set();
+  chosen.forEach((event,index)=>{
+   const duration=Math.min(difficulty==='hard'?1.35:difficulty==='normal'?1.05:.75,event.duration||0);
+   const role=event.band===0?'bass':event.band===1?(duration<.18?'impact':'bass'):event.band===2?(duration<.16?'impact':'melody'):(duration<.18?'impact':'texture');
+   const segment=Math.min(7,Math.max(0,Math.floor(group.time/Math.max(.001,($('localAudio').duration||1)/8))));
+   const profile=audioLaneProfiles[segment]||[0,1,2,3];
+   let lane=profile[event.band]??event.band;
+   const intensity=event.flux/(Math.max(.000001,...group.items.map(item=>item.flux)));
+   if(intensity>.82&&group.items.length===1)lane=(lane+(audioFingerprint%3===0?1:audioFingerprint%3===1?3:0))%4;
+   while(usedLanes.has(lane))lane=(lane+1)%4;
+   usedLanes.add(lane);
+   audioChart.push({time:group.time,lane,accent:index>0,duration,role,sourceBand:event.band,velocity:Math.min(1,event.flux/(Math.max(.000001,...group.items.map(item=>item.flux))))});
+  });
+ }
  audioChart.sort((a,b)=>a.time-b.time||a.lane-b.lane);
- // Évite qu'une longue note bloque une nouvelle note qui arrive sur la même voie.
+ // Empêche seulement les doublons impossibles dans une même voie ; les autres subdivisions sont conservées.
  for(let lane=0;lane<4;lane++){
   const laneEvents=audioChart.filter(event=>event.lane===lane);
-  for(let i=0;i<laneEvents.length-1;i++)laneEvents[i].duration=Math.min(laneEvents[i].duration,Math.max(0,laneEvents[i+1].time-laneEvents[i].time-.12));
+  for(let i=0;i<laneEvents.length-1;i++){
+   const gap=laneEvents[i+1].time-laneEvents[i].time;
+   laneEvents[i].duration=Math.min(laneEvents[i].duration,Math.max(0,gap-.075));
+  }
  }
+ // Filtrage temporel final par voie, sans supprimer les événements des autres voies.
+ const lastByLane=[-10,-10,-10,-10];
+ audioChart=audioChart.filter(event=>{
+  if(event.time-lastByLane[event.lane]<minEventGap)return false;
+  lastByLane[event.lane]=event.time;return true;
+ });
 }
 function detectAudioBeat(){
  if(!localAudioMode||!audioChartReady)return;
  const mediaNow=getMediaTime(),travel=audioChartTravel;
  while(audioChartCursor<audioChart.length&&audioChart[audioChartCursor].time-travel<=mediaNow){
   const event=audioChart[audioChartCursor++];
+  // Si iOS suspend temporairement les frames, ne recrée pas une tuile déjà arrivée au hit-line.
+  if(event.time<mediaNow-.075)continue;
   spawn(beat++,event.time-travel,event.lane,event.duration,event.accent,event.role);
  }
 }
@@ -632,8 +645,11 @@ function startGame(){
  if(localAudioMode)buildAudioChart();
  audioChartCursor=0;
  spawnEvery=60000/Math.max(60,Math.min(220,Number($('bpm').value)||120));travelMs=spawnEvery*3;
- if(localAudioMode){while(audioChartCursor<audioChart.length&&audioChart[audioChartCursor].time<audioChartTravel)audioChartCursor++;}
- if(localAudioMode)audioChartTravel=spawnEvery*3/1000;
+ if(localAudioMode){
+  audioChartTravel=spawnEvery*3/1000;
+  // Le pré-roll est calculé avec la durée de chute de cette partie, pas celle du morceau précédent.
+  while(audioChartCursor<audioChart.length&&audioChart[audioChartCursor].time<audioChartTravel)audioChartCursor++;
+ }
  $('overlay').style.display='none';$('gameState').textContent='SYNCHRONISATION';$('feedback').textContent='Accroche-toi, le morceau démarre…';$('startBtn').disabled=true;$('pauseBtn').disabled=false;$('pauseBtn').textContent='Ⅱ PAUSE';$('stopBtn').disabled=false;$('restartBtn').disabled=false;
  try{
   if(localAudioMode){
