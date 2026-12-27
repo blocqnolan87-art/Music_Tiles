@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#080914">
+<meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Music Tiles">
@@ -68,7 +69,7 @@ details{border-top:1px solid #ffffff12;margin-top:14px;padding-top:12px}summary{
 <details id="settings"><summary>Réglages YouTube et clé API</summary>
 <div class="field" style="margin-top:12px"><label for="apiKey">CLÉ API YOUTUBE DATA V3</label><input class="input" id="apiKey" type="password" placeholder="Colle ta clé API" autocomplete="off"></div>
 <div class="play-layout"><button class="btn" id="saveKey">ENREGISTRER</button><button class="btn secondary" id="forgetKey">EFFACER LA CLÉ</button></div>
-<p class="help">Ta clé est conservée sur cet appareil uniquement. Dans Google Cloud, limite-la à YouTube Data API v3 et au référent https://blocqnolan87-art.github.io/* . Ne la publie jamais dans le code du dépôt.</p>
+<p class="help">Ta clé est stockée localement dans ce navigateur, sans chiffrement : elle reste accessible aux scripts de cette page et à toute personne ayant accès à l’appareil. Utilise une clé dédiée, limite-la à YouTube Data API v3 et au référent https://blocqnolan87-art.github.io/* dans Google Cloud. Ne la partage jamais et ne la publie pas dans le dépôt.</p>
 </details>
 </section>
 <section class="panel">
@@ -261,7 +262,7 @@ function loop(now){
  if(beatIndex>lastScheduledBeat&&mediaTime>=beatOffset){while(lastScheduledBeat<beatIndex){lastScheduledBeat++;spawn(lastScheduledBeat,beatOffset+lastScheduledBeat*spawnEvery/1000);}}
  const h=$('stage').clientHeight,hitY=h-69-61;
  const remain=[];
- for(const t of tiles){const elapsed=Math.max(0,mediaTime-t.spawnMediaTime);t.y=-64+(hitY+70)*Math.min(1.5,elapsed/(spawnEvery*3/1000));t.el.style.top=t.y+'px';if(t.y>h-48){t.el.remove();combo=0;misses++;refreshStats();$('feedback').textContent='RATÉ · Partie terminée';tiles=remain;endGame('Tu as raté une tuile');return}else remain.push(t)}
+ for(const t of tiles){const elapsed=Math.max(0,mediaTime-t.spawnMediaTime);t.y=-64+(hitY+64)*Math.min(1.5,elapsed/(spawnEvery*3/1000));t.el.style.top=t.y+'px';if(t.y>h-48){t.el.remove();combo=0;misses++;refreshStats();$('feedback').textContent='RATÉ · Partie terminée';tiles=remain;endGame('Tu as raté une tuile');return}else remain.push(t)}
  tiles=remain;raf=requestAnimationFrame(loop);
 }
 function playTileTone(lane,quality){
