@@ -162,9 +162,20 @@ function applyVibe(vibe){
  $('vibeName').textContent=vibeInfo[currentVibe][0];
  $('vibeHint').textContent=vibeInfo[currentVibe][1];
 }
+async function refineVibeFromYouTube(id,title){
+ try{
+  const u=new URL('https://youtube.googleapis.com/youtube/v3/videos');
+  u.search=new URLSearchParams({part:'snippet',id,key:key()}).toString();
+  const response=await fetch(u.toString());if(!response.ok)return;
+  const data=await response.json();const snippet=data.items?.[0]?.snippet;if(!snippet)return;
+  const metadata=[title,snippet.title,snippet.channelTitle,(snippet.tags||[]).join(' '),(snippet.description||'').slice(0,900)].join(' ');
+  if(videoId===id)applyVibe(detectVibe(metadata));
+ }catch(error){/* Keep the first title-based theme if metadata is unavailable. */}
+}
 function selectVideo(id,title,thumb){
  videoId=id;videoTitle=title;videoThumb=thumb;
  applyVibe(detectVibe(title));
+ refineVibeFromYouTube(id,title);
  $('selected').hidden=false;$('selectedThumb').src=thumb;$('selectedThumb').alt='';$('selectedTitle').textContent=title;
  $('startBtn').disabled=!ytReady;$('restartBtn').disabled=false;
  if(ytReady){yt.cueVideoById({videoId:id});$('player').setAttribute('aria-label','Lecteur YouTube pour '+title);status('Morceau sélectionné. Appuie sur LANCER LA PARTIE.');showOverlay('🎧','Ton morceau est prêt','Appuie sur LANCER LA PARTIE pour lancer la vidéo et le jeu ensemble.')}
