@@ -59,7 +59,11 @@ jobs:
             "gameRunToken",
             "tile.travelSeconds",
             "measured>=.38",
-            "holdRemaining"
+            "holdRemaining",
+            "function hit(lane,pointerY=null)",
+            "pointerY>=t.y-6&&pointerY<=t.y+t.height+6",
+            "hit(Number(b.dataset.lane),e.clientY-rect.top)",
+            "lineY=h-76"
           ];
           for (const item of required) {
             if (!html.includes(item)) throw new Error('Missing safeguard: ' + item);
