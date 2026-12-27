@@ -1,0 +1,30 @@
+name: Validate Music Tiles
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Extract inline JavaScript
+        run: |
+          node -e "const fs=require('node:fs');const html=fs.readFileSync('index.html','utf8');const scripts=[...html.matchAll(/<script(?:\\s[^>]*)?>([\\s\\S]*?)<\\/script>/g)];if(scripts.length!==1)throw new Error('Expected exactly one inline script, found '+scripts.length);fs.writeFileSync('/tmp/music-tiles-inline.js',scripts[0][1]);"
+      - name: Check JavaScript syntax
+        run: node --check /tmp/music-tiles-inline.js
+      - name: Check required runtime safeguards
+        run: |
+          node -e "const fs=require('node:fs');const h=fs.readFileSync('index.html','utf8');for(const s of ['yt.getCurrentTime()','spawnMediaTime','YT.PlayerState.BUFFERING','if(running||waitingForPlayback)endGame','strict-origin-when-cross-origin'])if(!h.includes(s))throw new Error('Missing safeguard: '+s);if(/\\beval\\s*\\(|new\\s+Function\\s*\\(/.test(h))throw new Error('Dynamic code execution found');console.log('Runtime safeguard checks passed');"
