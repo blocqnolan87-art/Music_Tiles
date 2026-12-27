@@ -108,7 +108,7 @@ const KEY='musicTilesYouTubeKeyV1',BEST='musicTilesBestV2';
 let yt=null,ytReady=false,videoId='',videoTitle='',videoThumb='',running=false,paused=false,raf=0,lastFrame=0,lastSpawn=0,tiles=[],score=0,combo=0,hits=0,misses=0,beat=0,spawnEvery=500,travelMs=1450,spawnTimer=0;
 let currentVibe='cosmic',vibeLabel='Ambiance cosmique',vibeHint='Palette néon par défaut';
 let waitingForPlayback=false,audioCtx=null,lastScheduledBeat=-1,gameStartMediaTime=0,beatOffset=0,tapTimes=[];
-function mediaTime(){try{return ytReady&&yt?Math.max(0,Number(yt.getCurrentTime())||0):0}catch(error){return 0}}
+function getMediaTime(){try{return ytReady&&yt?Math.max(0,Number(yt.getCurrentTime())||0):0}catch(error){return 0}}
 function storageGet(name){try{return localStorage.getItem(name)||''}catch(error){return ''}}
 function storageSet(name,value){try{localStorage.setItem(name,String(value));return true}catch(error){return false}}
 function storageRemove(name){try{localStorage.removeItem(name);return true}catch(error){return false}}
@@ -199,9 +199,9 @@ window.onYouTubeIframeAPIReady=()=>{
  }});
 };
 const ytScript=document.createElement('script');ytScript.src='https://www.youtube.com/iframe_api';ytScript.async=true;document.head.appendChild(ytScript);
-function showOverlay(icon,title,message,buttonText){
+function showOverlay(icon,title,message,buttonText,action){
  $('overlay').style.display='grid';$('overlay').innerHTML='<div class="overlay-box"><div class="overlay-icon">'+icon+'</div><h2>'+esc(title)+'</h2><p>'+esc(message)+'</p>'+(buttonText?'<button class="btn" id="overlayAction">'+esc(buttonText)+'</button>':'')+'</div>';
- if(buttonText)$('overlayAction').addEventListener('click',()=>startGame());
+ if(buttonText)$('overlayAction').addEventListener('click',()=>{if(action)action();else startGame()});
 }
 function refreshStats(){
  $('score').textContent=score.toLocaleString('fr-FR');$('combo').textContent=combo;
@@ -227,7 +227,7 @@ function beginSyncedGame(){
 function pauseGame(){
  if(waitingForPlayback){endGame('Partie annulée');return}
  if(!running)return;
- if(!paused){paused=true;yt.pauseVideo();cancelAnimationFrame(raf);$('pauseBtn').textContent='▶ REPRENDRE';$('gameState').textContent='PAUSE';showOverlay('Ⅱ','Pause','Ta partie est en pause. Reprends quand tu es prêt.','REPRENDRE');}
+ if(!paused){paused=true;yt.pauseVideo();cancelAnimationFrame(raf);$('pauseBtn').textContent='▶ REPRENDRE';$('gameState').textContent='PAUSE';showOverlay('Ⅱ','Pause','Ta partie est en pause. Reprends quand tu es prêt.','REPRENDRE',()=>pauseGame());}
  else{yt.playVideo();/* The PLAYING event resumes the animation loop only when YouTube confirms playback. */}
 }
 function endGame(reason){
@@ -237,7 +237,7 @@ function endGame(reason){
  showOverlay('🏁','Bien joué !',reason+' · Score : '+score.toLocaleString('fr-FR')+' · Précision : '+$('accuracy').textContent,'REJOUER');
  $('feedback').textContent='Partie terminée · '+score.toLocaleString('fr-FR')+' points';
 }
-function spawn(beatNumber=beat,mediaTime=mediaTime()){
+function spawn(beatNumber=beat,spawnTime=getMediaTime()){
  const mode=$('difficulty').value;
  const patterns={
   electro:[0,2,1,3,1,2,0,3],
@@ -254,7 +254,7 @@ function spawn(beatNumber=beat,mediaTime=mediaTime()){
   const el=document.createElement('div');el.className='tile'+(extra?' good':'');
   el.style.left='calc('+((column*25)+2)+'% )';$('tiles').append(el);
   const stageH=$('stage').clientHeight;const hitY=stageH-69-61;
-  tiles.push({el,lane:column,y:-64,targetY:hitY,created:performance.now(),spawnMediaTime:mediaTime});
+  tiles.push({el,lane:column,y:-64,targetY:hitY,created:performance.now(),spawnMediaTime:spawnTime});
  };
  addTile(lane);
  const doubleBeat=(currentVibe==='electro'||currentVibe==='rock')?3:4;
@@ -266,11 +266,11 @@ function loop(now){
  lastFrame=now;
  const bpm=Math.max(60,Math.min(220,Number($('bpm').value)||120));spawnEvery=60000/bpm;travelMs=spawnEvery*3;
  // Le temps média YouTube pilote le spawn et la position : pause/buffering figent les tuiles.
- const mediaNow=mediaTime();const beatIndex=Math.floor((mediaNow-beatOffset)*1000/spawnEvery);
+ const mediaNow=getMediaTime();const beatIndex=Math.floor((mediaNow-beatOffset)*1000/spawnEvery);
  if(beatIndex>lastScheduledBeat&&mediaNow>=beatOffset){while(lastScheduledBeat<beatIndex){lastScheduledBeat++;spawn(lastScheduledBeat,beatOffset+lastScheduledBeat*spawnEvery/1000);}}
  const h=$('stage').clientHeight,hitY=h-69-61;
  const remain=[];
- for(const t of tiles){const elapsed=Math.max(0,mediaTime-t.spawnMediaTime);t.y=-64+(hitY+64)*Math.min(1.5,elapsed/(spawnEvery*3/1000));t.el.style.top=t.y+'px';if(t.y>h-48){t.el.remove();combo=0;misses++;refreshStats();$('feedback').textContent='RATÉ · Partie terminée';tiles=remain;endGame('Tu as raté une tuile');return}else remain.push(t)}
+ for(const t of tiles){const elapsed=Math.max(0,getMediaTime()-t.spawnMediaTime);t.y=-64+(hitY+64)*Math.min(1.5,elapsed/(spawnEvery*3/1000));t.el.style.top=t.y+'px';if(t.y>h-48){t.el.remove();combo=0;misses++;refreshStats();$('feedback').textContent='RATÉ · Partie terminée';tiles=remain;endGame('Tu as raté une tuile');return}else remain.push(t)}
  tiles=remain;raf=requestAnimationFrame(loop);
 }
 function playTileTone(lane,quality){
@@ -289,7 +289,7 @@ function hit(lane){
 document.querySelectorAll('#hitgrid button').forEach(b=>{b.addEventListener('pointerdown',e=>{e.preventDefault();hit(Number(b.dataset.lane))})});
 const lanes={d:0,f:1,j:2,k:3};document.addEventListener('keydown',e=>{if(e.repeat)return;const lane=lanes[e.key.toLowerCase()];if(lane!==undefined&&!/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName)){e.preventDefault();hit(lane)}if(e.code==='Space'&&!/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName)){e.preventDefault();pauseGame()}});
 $('startBtn').addEventListener('click',startGame);$('pauseBtn').addEventListener('click',pauseGame);$('stopBtn').addEventListener('click',()=>endGame('Partie arrêtée'));$('restartBtn').addEventListener('click',()=>{if(videoId)startGame()});
-document.addEventListener('visibilitychange',()=>{if(document.hidden&&running&&!paused){paused=true;cancelAnimationFrame(raf);if(ytReady)yt.pauseVideo();$('pauseBtn').textContent='▶ REPRENDRE';$('gameState').textContent='PAUSE';$('feedback').textContent='Partie mise en pause car l’onglet est masqué.'}});
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&running&&!paused){paused=true;cancelAnimationFrame(raf);if(ytReady)yt.pauseVideo();$('pauseBtn').textContent='▶ REPRENDRE';$('gameState').textContent='PAUSE';$('feedback').textContent='Partie mise en pause car l’onglet est masqué.';showOverlay('Ⅱ','Pause automatique','La partie est en pause. Appuie sur reprendre quand tu es prêt.','REPRENDRE',()=>pauseGame())}});
 if('serviceWorker'in navigator&&location.protocol==='https:')window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));
 </script>
 </body></html>
