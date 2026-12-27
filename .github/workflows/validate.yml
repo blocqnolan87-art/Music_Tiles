@@ -56,7 +56,7 @@ jobs:
             throw new Error('Dynamic code execution found');
           }
           for (const id of ['query','searchBtn','apiKey','saveKey','forgetKey','player','bpm','difficulty','tapTempoBtn','startBtn','pauseBtn','stage','tiles','overlay','score','combo','accuracy','best']) {
-            if (!new RegExp('id=["\\\\\\']' + id + '["\\\\\\']').test(html)) {
+            if (!html.includes('id="' + id + '"')) {
               throw new Error('Missing required UI element: ' + id);
             }
           }
