@@ -206,7 +206,7 @@ summary{font-size:12px}
 </div>
 <div class="feedback" id="feedback">En attente de ton morceau…</div>
 <div class="game-controls"><button class="btn secondary" id="restartBtn" disabled>↻ RECOMMENCER</button><button class="btn ghost" id="stopBtn" disabled>■ ARRÊTER</button></div>
-<p class="game-note">iPhone : touche les quatre colonnes. Clavier : D · F · J · K. Les quatre voies correspondent aux bandes de fréquences détectées dans le morceau. Une tuile ratée ou une mauvaise touche arrête immédiatement la musique et la partie. Avec un fichier audio importé, les tuiles sont déclenchées par les vrais changements d’énergie du morceau et aucun instrument synthétique ne vient se superposer. Le mode YouTube conserve le gameplay au BPM choisi.</p>
+<p class="game-note">iPhone : touche les quatre colonnes. Clavier : D · F · J · K. Les quatre voies correspondent aux bandes de fréquences détectées dans le morceau. Une tuile ratée ou une mauvaise touche arrête immédiatement la musique et la partie. Avec un fichier audio importé, une partition est d’abord calculée à partir des attaques réelles dans les basses, médiums et aigus : les tuiles sont ensuite envoyées en avance pour arriver sur ces sons, avec des doubles notes sur les accents simultanés. Aucun instrument synthétique ne se superpose. Le mode YouTube conserve le gameplay au BPM choisi.</p>
 </section>
 <footer class="bottom">MUSIC TILES · Fait pour jouer · Les vidéos restent hébergées et diffusées par YouTube.<br>Certains contenus peuvent refuser la lecture intégrée selon les restrictions de leur propriétaire.</footer>
 </main>
@@ -217,18 +217,88 @@ const KEY='musicTilesYouTubeKeyV1',BEST='musicTilesBestV2',BPM_KEY='musicTilesBp
 let yt=null,ytReady=false,videoId='',videoTitle='',videoThumb='',localAudioMode=false,localAudioUrl='',audioSourceNode=null,analyser=null,frequencyData=null,lastAudioHit=0,energyFloor=0,energyPeak=0,running=false,paused=false,raf=0,lastFrame=0,lastSpawn=0,tiles=[],score=0,combo=0,hits=0,misses=0,beat=0,spawnEvery=500,travelMs=1450,spawnTimer=0;
 let currentVibe='cosmic',vibeLabel='Ambiance cosmique',vibeHint='Palette néon par défaut';
 let waitingForPlayback=false,audioCtx=null,lastScheduledBeat=-1,gameStartMediaTime=0,beatOffset=0,tapTimes=[],soundEnabled=true;
+let audioChart=[],audioChartCursor=0,audioChartReady=false,audioChartTravel=1.5;
 function getMediaTime(){try{if(localAudioMode)return Math.max(0,Number($('localAudio').currentTime)||0);return ytReady&&yt?Math.max(0,Number(yt.getCurrentTime())||0):0}catch(error){return 0}}
-$('audioFile').addEventListener('change',()=>{
+$('audioFile').addEventListener('change',async()=>{
  const file=$('audioFile').files?.[0];if(!file)return;
  if(!file.type.startsWith('audio/')){$('audioStatus').textContent='Ce fichier ne semble pas être un fichier audio.';return}
+ if(running||paused||waitingForPlayback)endGame('Nouveau morceau chargé');
+ if(ytReady&&yt)yt.pauseVideo();
  if(localAudioUrl)URL.revokeObjectURL(localAudioUrl);
- localAudioUrl=URL.createObjectURL(file);localAudioMode=true;
+ localAudioUrl=URL.createObjectURL(file);localAudioMode=true;audioChart=[];audioChartCursor=0;audioChartReady=false;
  const audio=$('localAudio');audio.src=localAudioUrl;audio.load();
  videoTitle=file.name.replace(/\\.[^.]+$/,'');videoId='local:'+file.name;videoThumb='';
  songArrangement=makeArrangement(videoTitle,videoId,detectVibe(videoTitle));applyVibe(detectVibe(videoTitle));
  $('selected').hidden=false;$('selectedThumb').style.display='none';$('selectedTitle').textContent=videoTitle;
- $('audioStatus').textContent='Fichier prêt. Le jeu utilisera son vrai signal audio pour créer les tuiles. Aucun son synthétique ne sera ajouté aux notes.';
- $('startBtn').disabled=false;$('restartBtn').disabled=false;status('Fichier audio chargé. Lance la partie pour jouer sur le vrai morceau.');
+ $('startBtn').disabled=true;$('restartBtn').disabled=true;
+ $('audioStatus').textContent='Analyse du morceau en cours… préparation des notes et des changements de rythme.';
+ status('Analyse audio : création d’une partition synchronisée…');
+ try{
+  if(!audioCtx)audioCtx=new (window.AudioContext||window.webkitAudioContext)();
+  const decoded=await audioCtx.decodeAudioData(await file.arrayBuffer());
+  const Offline=window.OfflineAudioContext||window.webkitOfflineAudioContext;
+  if(!Offline)throw new Error('Analyse hors ligne non prise en charge par ce navigateur.');
+  const offline=new Offline(3,decoded.length,decoded.sampleRate);
+  const source=offline.createBufferSource();source.buffer=decoded;
+  const merger=offline.createChannelMerger(3);
+  const filters=[
+   {type:'lowpass',frequency:190,q:.7},
+   {type:'bandpass',frequency:1250,q:.65},
+   {type:'highpass',frequency:3600,q:.7}
+  ];
+  filters.forEach((spec,index)=>{
+   const filter=offline.createBiquadFilter();filter.type=spec.type;filter.frequency.value=spec.frequency;filter.Q.value=spec.q;
+   source.connect(filter);filter.connect(merger,0,index);
+  });
+  merger.connect(offline.destination);source.start(0);
+  const bands=await offline.startRendering();
+  const channels=[bands.getChannelData(0),bands.getChannelData(1),bands.getChannelData(2)];
+  const sampleRate=bands.sampleRate,windowSize=Math.max(512,Math.floor(sampleRate*.035)),hop=Math.max(256,Math.floor(sampleRate*.023));
+  const fluxes=[[],[],[]],rms=[0,0,0],baseline=[.0008,.0008,.0008];
+  for(let start=0;start+windowSize<bands.length;start+=hop){
+   for(let band=0;band<3;band++){
+    const data=channels[band];let sum=0;
+    for(let k=0;k<windowSize;k+=2){const v=data[start+k];sum+=v*v}
+    rms[band]=Math.sqrt(sum/(windowSize/2));
+    const previous=fluxes[band].length?fluxes[band][fluxes[band].length-1].rms:0;
+    const flux=Math.max(0,rms[band]-previous);
+    fluxes[band].push({time:start/sampleRate,rms:rms[band],flux,threshold:Math.max(.0018,baseline[band]*1.65)});
+    baseline[band]=baseline[band]*.965+flux*.035;
+   }
+  }
+  const candidates=[];
+  for(let band=0;band<3;band++){
+   const rows=fluxes[band];
+   for(let i=2;i<rows.length-2;i++){
+    const row=rows[i],localMax=row.flux>=rows[i-1].flux&&row.flux>rows[i+1].flux;
+    if(localMax&&row.flux>row.threshold)candidates.push({time:row.time,band,flux:row.flux,threshold:row.threshold});
+   }
+  }
+  candidates.sort((a,b)=>a.time-b.time||b.flux-a.flux);
+  const selected=[];
+  for(let i=0;i<candidates.length;i++){
+   const candidate=candidates[i],near=selected.filter(x=>Math.abs(x.time-candidate.time)<.085);
+   if(near.length){if(near.length===1&&near[0].band!==candidate.band&&candidate.flux>near[0].flux*.76)near.push(candidate);continue}
+   if(selected.length&&candidate.time-selected[selected.length-1].time<.105)continue;
+   selected.push(candidate);
+  }
+  audioChart=[];
+  for(const event of selected){
+   const group=selected.filter(x=>Math.abs(x.time-event.time)<.085);
+   const lanes=group.slice(0,2).map(x=>x.band===0?0:x.band===1?1:3);
+   if(!lanes.length)lanes.push(event.band===0?0:event.band===1?1:3);
+   lanes.forEach((lane,index)=>audioChart.push({time:event.time,lane,accent:index>0}));
+  }
+  audioChart.sort((a,b)=>a.time-b.time);
+  audioChartCursor=0;audioChartReady=true;
+  const bpm=Math.max(60,Math.min(220,Number($('bpm').value)||120));audioChartTravel=(60000/bpm*3)/1000;
+  $('audioStatus').textContent='Partition prête : '+audioChart.length+' notes détectées sur '+Math.round(decoded.duration)+' s. Les tuiles suivent les attaques réelles du morceau, avec des doubles notes quand plusieurs bandes frappent ensemble.';
+  $('startBtn').disabled=false;$('restartBtn').disabled=false;
+  status('Morceau analysé. '+audioChart.length+' notes synchronisées sont prêtes.');
+ }catch(error){
+  audioChartReady=false;$('audioStatus').textContent='Analyse impossible : '+error.message;
+  status('Impossible de préparer la partition audio. Essaie un fichier MP3, WAV ou M4A.');
+ }
 });
 function setupAudioAnalysis(){
  try{
@@ -238,24 +308,12 @@ function setupAudioAnalysis(){
   return true;
  }catch(error){$('audioStatus').textContent='Analyse audio indisponible sur ce navigateur. Essaie Safari à jour.';return false}
 }
-function detectAudioBeat(now){
- if(!analyser||!frequencyData||!localAudioMode)return;
- analyser.getByteFrequencyData(frequencyData);
- const lowEnd=Math.floor(frequencyData.length*.16),midEnd=Math.floor(frequencyData.length*.55);
- let low=0,mid=0,high=0;
- for(let i=1;i<lowEnd;i++)low+=frequencyData[i];
- for(let i=lowEnd;i<midEnd;i++)mid+=frequencyData[i];
- for(let i=midEnd;i<frequencyData.length;i++)high+=frequencyData[i];
- low/=Math.max(1,lowEnd-1);mid/=Math.max(1,midEnd-lowEnd);high/=Math.max(1,frequencyData.length-midEnd);
- const energy=low*.58+mid*.30+high*.12;
- energyFloor=energyFloor*.965+energy*.035;energyPeak=Math.max(energyPeak*.985,energy);
- const threshold=Math.max(energyFloor*1.34,energyPeak*.54,13);
- const cooldown=Math.max(190,Math.min(420,60000/(Number($('bpm').value)||120)*.72));
- if(energy>threshold&&now-lastAudioHit>cooldown){
-  lastAudioHit=now;
-  const lane=low>mid*1.12?0:mid>high*1.1?1:high>mid*.9?3:2;
-  spawn(beat, getMediaTime(), lane);
-  beat++;
+function detectAudioBeat(){
+ if(!localAudioMode||!audioChartReady)return;
+ const mediaNow=getMediaTime(),travel=audioChartTravel;
+ while(audioChartCursor<audioChart.length&&audioChart[audioChartCursor].time-travel<=mediaNow){
+  const event=audioChart[audioChartCursor++];
+  spawn(beat++,event.time-travel,event.lane);
  }
 }
 function storageGet(name){try{return localStorage.getItem(name)||''}catch(error){return ''}}
@@ -441,7 +499,8 @@ function clearTiles(){for(const t of tiles)t.el.remove();tiles=[]}
 function resetStats(){score=0;combo=0;hits=0;misses=0;beat=0;refreshStats();$('feedback').textContent='Bonne chance !'}
 function startGame(){
  if(!videoId||(!localAudioMode&&!ytReady)){status('Choisis un morceau ou importe un fichier audio.');return}
- clearTiles();resetStats();running=false;paused=false;waitingForPlayback=true;lastScheduledBeat=-1;
+ if(localAudioMode&&!audioChartReady){status('Attends la fin de l’analyse audio avant de lancer la partie.');return}
+ clearTiles();resetStats();running=false;paused=false;waitingForPlayback=true;lastScheduledBeat=-1;audioChartCursor=0;
  spawnEvery=60000/Math.max(60,Math.min(220,Number($('bpm').value)||120));travelMs=spawnEvery*3;
  $('overlay').style.display='none';$('gameState').textContent='SYNCHRONISATION';$('feedback').textContent='Accroche-toi, le morceau démarre…';$('startBtn').disabled=true;$('pauseBtn').disabled=false;$('pauseBtn').textContent='Ⅱ PAUSE';$('stopBtn').disabled=false;$('restartBtn').disabled=false;
  try{if(localAudioMode){if(!setupAudioAnalysis()){waitingForPlayback=false;return}const audio=$('localAudio');audio.currentTime=0;const promise=audio.play();if(promise&&promise.then)promise.then(()=>beginSyncedGame()).catch(()=>{waitingForPlayback=false;status('Appuie à nouveau sur LANCER pour autoriser la lecture audio.')});}else{if(!audioCtx)audioCtx=new (window.AudioContext||window.webkitAudioContext)();if(audioCtx.state==='suspended')audioCtx.resume();yt.loadVideoById({videoId, startSeconds:0});}}catch(e){waitingForPlayback=false;status('Impossible de lancer le morceau : '+e.message)}
@@ -497,7 +556,7 @@ function loop(now){
  const bpm=Math.max(60,Math.min(220,Number($('bpm').value)||120));spawnEvery=60000/bpm;travelMs=spawnEvery*3;
  // Le temps média YouTube pilote le spawn et la position : pause/buffering figent les tuiles.
  const mediaNow=getMediaTime();const beatIndex=Math.floor((mediaNow-beatOffset)*1000/spawnEvery);
- if(localAudioMode){detectAudioBeat(now);const section=getSongSection(mediaNow);if(section.index!==lastSongSection){lastSongSection=section.index;$('vibeHint').textContent='ANALYSE AUDIO RÉELLE · '+section.name;}}else if(beatIndex>lastScheduledBeat&&mediaNow>=beatOffset){while(lastScheduledBeat<beatIndex){lastScheduledBeat++;spawn(lastScheduledBeat,beatOffset+lastScheduledBeat*spawnEvery/1000);}const section=getSongSection(mediaNow);if(section.index!==lastSongSection){lastSongSection=section.index;$('vibeHint').textContent='Bande-son originale · '+section.name+' · intensité '+Math.round(section.energy*100)+'%';}playBackingBeat(beatIndex,mediaNow);}
+ if(localAudioMode){detectAudioBeat();const section=getSongSection(mediaNow);if(section.index!==lastSongSection){lastSongSection=section.index;$('vibeHint').textContent='ANALYSE AUDIO RÉELLE · '+section.name;}}else if(beatIndex>lastScheduledBeat&&mediaNow>=beatOffset){while(lastScheduledBeat<beatIndex){lastScheduledBeat++;spawn(lastScheduledBeat,beatOffset+lastScheduledBeat*spawnEvery/1000);}const section=getSongSection(mediaNow);if(section.index!==lastSongSection){lastSongSection=section.index;$('vibeHint').textContent='Bande-son originale · '+section.name+' · intensité '+Math.round(section.energy*100)+'%';}playBackingBeat(beatIndex,mediaNow);}
  const h=$('stage').clientHeight,hitY=h-69-61;
  const remain=[];
  for(const t of tiles){const elapsed=Math.max(0,getMediaTime()-t.spawnMediaTime);t.y=-64+(hitY+64)*Math.min(1.5,elapsed/(spawnEvery*3/1000));t.el.style.top=t.y+'px';if(t.y>h-48){t.el.remove();combo=0;misses++;refreshStats();$('feedback').textContent='RATÉ · Partie terminée';tiles=remain;endGame('Tu as raté une tuile');return}else remain.push(t)}
