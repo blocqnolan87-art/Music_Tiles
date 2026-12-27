@@ -108,14 +108,18 @@ const KEY='musicTilesYouTubeKeyV1',BEST='musicTilesBestV2';
 let yt=null,ytReady=false,videoId='',videoTitle='',videoThumb='',running=false,paused=false,raf=0,lastFrame=0,lastSpawn=0,tiles=[],score=0,combo=0,hits=0,misses=0,beat=0,spawnEvery=500,travelMs=1450,spawnTimer=0;
 let currentVibe='cosmic',vibeLabel='Ambiance cosmique',vibeHint='Palette néon par défaut';
 let waitingForPlayback=false,audioCtx=null,lastScheduledBeat=-1,gameStartMediaTime=0,beatOffset=0,tapTimes=[];
-const BEST_SCORE=Number(localStorage.getItem(BEST)||localStorage.getItem('musicTilesBestV1')||0);
+function mediaTime(){try{return ytReady&&yt?Math.max(0,Number(yt.getCurrentTime())||0):0}catch(error){return 0}}
+function storageGet(name){try{return localStorage.getItem(name)||''}catch(error){return ''}}
+function storageSet(name,value){try{localStorage.setItem(name,String(value));return true}catch(error){return false}}
+function storageRemove(name){try{localStorage.removeItem(name);return true}catch(error){return false}}
+const BEST_SCORE=Number(storageGet(BEST)||storageGet('musicTilesBestV1')||0);
 $('best').textContent=BEST_SCORE.toLocaleString('fr-FR');
-$('apiKey').value=localStorage.getItem(KEY)||'';
+$('apiKey').value=storageGet(KEY);
 function status(s){$('status').textContent=s}
 function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
-function key(){return localStorage.getItem(KEY)||''}
-$('saveKey').addEventListener('click',()=>{const k=$('apiKey').value.trim();if(!k){status('Colle ta clé API avant de l’enregistrer.');return}localStorage.setItem(KEY,k);status('Clé enregistrée sur cet appareil. Tu peux rechercher.');});
-$('forgetKey').addEventListener('click',()=>{localStorage.removeItem(KEY);$('apiKey').value='';status('Clé supprimée de ce navigateur.');});
+function key(){return storageGet(KEY)}
+$('saveKey').addEventListener('click',()=>{const k=$('apiKey').value.trim();if(!k){status('Colle ta clé API avant de l’enregistrer.');return}if(storageSet(KEY,k))status('Clé enregistrée sur cet appareil. Tu peux rechercher.');else status('Stockage indisponible : autorise le stockage du site dans Safari.');});
+$('forgetKey').addEventListener('click',()=>{storageRemove(KEY);$('apiKey').value='';status('Clé supprimée de ce navigateur.');});
 async function search(){
  const q=$('query').value.trim();if(!q){status('Saisis un titre ou un artiste.');$('query').focus();return}
  if(!key()){$('settings').open=true;status('Ajoute ta clé API dans les réglages pour rechercher.');return}
@@ -178,6 +182,7 @@ async function refineVibeFromYouTube(id,title){
  }catch(error){/* Keep the first title-based theme if metadata is unavailable. */}
 }
 function selectVideo(id,title,thumb){
+ if(running||paused||waitingForPlayback)endGame('Morceau changé');
  videoId=id;videoTitle=title;videoThumb=thumb;
  applyVibe(detectVibe(title));
  refineVibeFromYouTube(id,title);
@@ -201,7 +206,7 @@ function showOverlay(icon,title,message,buttonText){
 function refreshStats(){
  $('score').textContent=score.toLocaleString('fr-FR');$('combo').textContent=combo;
  const total=hits+misses;$('accuracy').textContent=total?Math.round(hits/total*100)+'%':'100%';
- const best=Number(localStorage.getItem(BEST)||localStorage.getItem('musicTilesBestV1')||0);$('best').textContent=Math.max(best,score).toLocaleString('fr-FR');
+ const best=Number(storageGet(BEST)||storageGet('musicTilesBestV1')||0);$('best').textContent=Math.max(best,score).toLocaleString('fr-FR');
 }
 function clearTiles(){for(const t of tiles)t.el.remove();tiles=[]}
 function resetStats(){score=0;combo=0;hits=0;misses=0;beat=0;refreshStats();$('feedback').textContent='Bonne chance !'}
@@ -227,12 +232,12 @@ function pauseGame(){
 }
 function endGame(reason){
  if(!running&&!paused&&!waitingForPlayback)return;running=false;paused=false;waitingForPlayback=false;cancelAnimationFrame(raf);if(ytReady)yt.pauseVideo();
- const best=Number(localStorage.getItem(BEST)||localStorage.getItem('musicTilesBestV1')||0);if(score>best)localStorage.setItem(BEST,String(score));
+ const best=Number(storageGet(BEST)||storageGet('musicTilesBestV1')||0);if(score>best)storageSet(BEST,score);
  refreshStats();$('gameState').textContent='TERMINÉ';$('startBtn').disabled=false;$('pauseBtn').disabled=true;$('stopBtn').disabled=true;$('pauseBtn').textContent='Ⅱ PAUSE';
  showOverlay('🏁','Bien joué !',reason+' · Score : '+score.toLocaleString('fr-FR')+' · Précision : '+$('accuracy').textContent,'REJOUER');
  $('feedback').textContent='Partie terminée · '+score.toLocaleString('fr-FR')+' points';
 }
-function spawn(beatNumber=beat,mediaTime=ytReady?yt.getCurrentTime():0){
+function spawn(beatNumber=beat,mediaTime=mediaTime()){
  const mode=$('difficulty').value;
  const patterns={
   electro:[0,2,1,3,1,2,0,3],
@@ -261,8 +266,8 @@ function loop(now){
  lastFrame=now;
  const bpm=Math.max(60,Math.min(220,Number($('bpm').value)||120));spawnEvery=60000/bpm;travelMs=spawnEvery*3;
  // Le temps média YouTube pilote le spawn et la position : pause/buffering figent les tuiles.
- const mediaTime=ytReady?yt.getCurrentTime():0;const beatIndex=Math.floor((mediaTime-beatOffset)*1000/spawnEvery);
- if(beatIndex>lastScheduledBeat&&mediaTime>=beatOffset){while(lastScheduledBeat<beatIndex){lastScheduledBeat++;spawn(lastScheduledBeat,beatOffset+lastScheduledBeat*spawnEvery/1000);}}
+ const mediaNow=mediaTime();const beatIndex=Math.floor((mediaNow-beatOffset)*1000/spawnEvery);
+ if(beatIndex>lastScheduledBeat&&mediaNow>=beatOffset){while(lastScheduledBeat<beatIndex){lastScheduledBeat++;spawn(lastScheduledBeat,beatOffset+lastScheduledBeat*spawnEvery/1000);}}
  const h=$('stage').clientHeight,hitY=h-69-61;
  const remain=[];
  for(const t of tiles){const elapsed=Math.max(0,mediaTime-t.spawnMediaTime);t.y=-64+(hitY+64)*Math.min(1.5,elapsed/(spawnEvery*3/1000));t.el.style.top=t.y+'px';if(t.y>h-48){t.el.remove();combo=0;misses++;refreshStats();$('feedback').textContent='RATÉ · Partie terminée';tiles=remain;endGame('Tu as raté une tuile');return}else remain.push(t)}
@@ -279,11 +284,12 @@ function hit(lane){
  const mode=$('difficulty').value,windowSize=mode==='easy'?88:mode==='hard'?52:76;
  const delta=Math.abs(t.y-hitY);if(delta>windowSize){combo=0;misses++;refreshStats();endGame('Tu as raté le timing');return}
  const quality=delta<(mode==='hard'?18:25)?'PERFECT':delta<(mode==='hard'?34:48)?'SUPER':'GOOD';t.el.classList.add(quality.toLowerCase());t.el.remove();tiles=tiles.filter(x=>x!==t);hits++;combo++;score+=quality==='PERFECT'?150:quality==='SUPER'?110:80;playTileTone(lane,quality);refreshStats();$('feedback').textContent=quality+' · '+combo+' COMBO'+(combo%10===0?' 🔥':'');
- const best=Number(localStorage.getItem(BEST)||localStorage.getItem('musicTilesBestV1')||0);if(score>best){localStorage.setItem(BEST,String(score));$('best').textContent=score.toLocaleString('fr-FR')}
+ const best=Number(storageGet(BEST)||storageGet('musicTilesBestV1')||0);if(score>best){storageSet(BEST,score);$('best').textContent=score.toLocaleString('fr-FR')}
 }
 document.querySelectorAll('#hitgrid button').forEach(b=>{b.addEventListener('pointerdown',e=>{e.preventDefault();hit(Number(b.dataset.lane))})});
 const lanes={d:0,f:1,j:2,k:3};document.addEventListener('keydown',e=>{if(e.repeat)return;const lane=lanes[e.key.toLowerCase()];if(lane!==undefined&&!/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName)){e.preventDefault();hit(lane)}if(e.code==='Space'&&!/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName)){e.preventDefault();pauseGame()}});
 $('startBtn').addEventListener('click',startGame);$('pauseBtn').addEventListener('click',pauseGame);$('stopBtn').addEventListener('click',()=>endGame('Partie arrêtée'));$('restartBtn').addEventListener('click',()=>{if(videoId)startGame()});
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&running&&!paused){paused=true;cancelAnimationFrame(raf);if(ytReady)yt.pauseVideo();$('pauseBtn').textContent='▶ REPRENDRE';$('gameState').textContent='PAUSE';$('feedback').textContent='Partie mise en pause car l’onglet est masqué.'}});
 if('serviceWorker'in navigator&&location.protocol==='https:')window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));
 </script>
 </body></html>
