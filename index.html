@@ -661,7 +661,7 @@ function spawn(beatNumber=beat,spawnTime=getMediaTime(),forcedLane=null,holdDura
  const addTile=(column,extra=false,duration=0,isAccent=false,role='')=>{
   const el=document.createElement('div');el.className='tile'+(extra?' good':'')+(duration>.20?' hold-tile':'')+(isAccent?' chord-tile':'')+(role?' role-'+role:'');
   if(role){const names={bass:'BASSE',impact:'IMPACT',melody:'MÉLODIE',texture:'TEXTURE'};el.title=names[role]||role;el.dataset.role=role;el.setAttribute('aria-label',names[role]||role);}
-  const stageH=$('stage').clientHeight,lineY=stageH-69;
+  const stageH=$('stage').clientHeight,lineY=stageH-76;
   const travelSeconds=localAudioMode?audioChartTravel:spawnEvery*3/1000;
   const height=duration>.20?Math.max(64,Math.min(230,(lineY/travelSeconds)*duration)):64;
   el.style.left='calc('+((column*25)+2)+'% )';el.style.height=height+'px';
@@ -681,7 +681,7 @@ function loop(now){
  // Le temps média YouTube pilote le spawn et la position : pause/buffering figent les tuiles.
  const mediaNow=getMediaTime();const beatIndex=Math.floor((mediaNow-beatOffset)*1000/spawnEvery);
  if(localAudioMode){detectAudioBeat();const section=getSongSection(mediaNow);if(section.index!==lastSongSection){lastSongSection=section.index;$('vibeHint').textContent='ANALYSE AUDIO RÉELLE · '+section.name;}}else if(beatIndex>lastScheduledBeat&&mediaNow>=beatOffset){while(lastScheduledBeat<beatIndex){lastScheduledBeat++;spawn(lastScheduledBeat,beatOffset+lastScheduledBeat*spawnEvery/1000);}const section=getSongSection(mediaNow);if(section.index!==lastSongSection){lastSongSection=section.index;$('vibeHint').textContent='Bande-son originale · '+section.name+' · intensité '+Math.round(section.energy*100)+'%';}playBackingBeat(beatIndex,mediaNow);}
- const h=$('stage').clientHeight,lineY=h-69;
+ const h=$('stage').clientHeight,lineY=h-76;
  const remain=[];
  for(const t of tiles){
   // Progression synchronisée sur le média : équivalent à getMediaTime()-t.spawnMediaTime.
@@ -712,25 +712,33 @@ function playTileTone(lane,quality){
   if(quality==='PERFECT')envelopeTone(midiHz(root+7),now+.012,.16,.045,'sine');
  }catch(e){}
 }
-function hit(lane){
+function hit(lane,pointerY=null){
  if(!running||paused)return;
- const stageH=$('stage').clientHeight,lineY=stageH-69,mediaNow=getMediaTime();
+ const stageH=$('stage').clientHeight,lineY=stageH-76,mediaNow=getMediaTime();
+ // Recalcule les positions avec l'horloge du morceau, même si le prochain frame n'est pas encore passé.
  for(const tile of tiles){
   if(tile.holding||tile.pausedHold)continue;
   const progress=Math.min(1.8,Math.max(0,(mediaNow-tile.spawnMediaTime)/Math.max(.001,tile.travelSeconds)));
   tile.y=-tile.height+lineY*progress;tile.el.style.top=tile.y+'px';
  }
  const possible=tiles.filter(t=>t.lane===lane).sort((a,b)=>Math.abs(a.y+a.height-lineY)-Math.abs(b.y+b.height-lineY));
- const t=possible[0];if(!t){combo=0;misses++;refreshStats();endGame('Mauvaise touche');return}
+ if(!possible.length){combo=0;misses++;refreshStats();endGame('Mauvaise touche');return}
+ // Sur iPhone, toute la surface visible d'une tuile est jouable, pas seulement sa base près de la ligne.
+ const touched=pointerY===null?null:possible
+  .filter(t=>pointerY>=t.y-6&&pointerY<=t.y+t.height+6)
+  .sort((a,b)=>Math.abs(pointerY-(a.y+a.height/2))-Math.abs(pointerY-(b.y+b.height/2)))[0]||null;
+ const t=touched||possible[0];
  const mode=$('difficulty').value,windowSize=mode==='easy'?88:mode==='hard'?52:76;
- const delta=Math.abs(t.y+t.height-lineY);if(delta>windowSize){combo=0;misses++;refreshStats();endGame('Tu as raté le timing');return}
+ const delta=Math.abs(t.y+t.height-lineY);
+ // Un contact direct sur la tuile est valide même si son bord inférieur n'a pas encore atteint la ligne.
+ if(delta>windowSize&&!touched){combo=0;misses++;refreshStats();endGame('Tu as raté le timing');return}
  if(t.pausedHold){t.pausedHold=false;t.holding=true;t.holdEndMediaTime=getMediaTime()+Math.max(.08,t.holdRemaining||t.holdDuration);t.el.classList.add('holding');heldLanes.add(lane);$('feedback').textContent='MAINTIENS…';return}
  if(t.holdDuration>.20){if(t.holding)return;t.holding=true;t.holdEndMediaTime=getMediaTime()+t.holdDuration;t.el.classList.add('holding');t.el.style.setProperty('--hold-progress','100%');heldLanes.add(lane);$('feedback').textContent='MAINTIENS…';return}
  const quality=delta<(mode==='hard'?18:25)?'PERFECT':delta<(mode==='hard'?34:48)?'SUPER':'GOOD';t.el.classList.add(quality.toLowerCase());t.el.remove();tiles=tiles.filter(x=>x!==t);hits++;combo++;score+=quality==='PERFECT'?150:quality==='SUPER'?110:80;if(!localAudioMode)playTileTone(lane,quality);refreshStats();$('feedback').textContent=quality+' · '+combo+' COMBO'+(combo%10===0?' 🔥':'');
  const best=Number(storageGet(BEST)||storageGet('musicTilesBestV1')||0);if(score>best){storageSet(BEST,score);$('best').textContent=score.toLocaleString('fr-FR')}
 }
 function releaseLane(lane){const t=tiles.find(x=>x.lane===lane&&x.holding);if(!t)return;if(paused)return;if(t.holdEndMediaTime-getMediaTime()>.075){t.holding=false;t.el.classList.remove('holding');heldLanes.delete(lane);combo=0;misses++;refreshStats();endGame('Tu as relâché une tuile trop tôt');}}
-document.querySelectorAll('#hitgrid button').forEach(b=>{b.addEventListener('pointerdown',e=>{e.preventDefault();try{b.setPointerCapture(e.pointerId)}catch(_){}hit(Number(b.dataset.lane))});b.addEventListener('pointerup',()=>releaseLane(Number(b.dataset.lane)));b.addEventListener('pointercancel',()=>releaseLane(Number(b.dataset.lane)));});
+document.querySelectorAll('#hitgrid button').forEach(b=>{b.addEventListener('pointerdown',e=>{e.preventDefault();try{b.setPointerCapture(e.pointerId)}catch(_){}const rect=$('stage').getBoundingClientRect();hit(Number(b.dataset.lane),e.clientY-rect.top)});b.addEventListener('pointerup',()=>releaseLane(Number(b.dataset.lane)));b.addEventListener('pointercancel',()=>releaseLane(Number(b.dataset.lane)));});
 const lanes={d:0,f:1,j:2,k:3};document.addEventListener('keydown',e=>{if(e.repeat)return;const lane=lanes[e.key.toLowerCase()];if(lane!==undefined&&!/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName)){e.preventDefault();heldLanes.add(lane);hit(lane)}if(e.code==='Space'&&!/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName)){e.preventDefault();pauseGame()}});
 document.addEventListener('keyup',e=>{const lane=lanes[e.key.toLowerCase()];if(lane!==undefined){releaseLane(lane);heldLanes.delete(lane)}});
 $('startBtn').addEventListener('click',startGame);$('pauseBtn').addEventListener('click',pauseGame);$('stopBtn').addEventListener('click',()=>endGame('Partie arrêtée'));$('restartBtn').addEventListener('click',()=>{if(videoId)startGame()});
