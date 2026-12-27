@@ -79,6 +79,8 @@ details{border-top:1px solid #ffffff12;margin-top:14px;padding-top:12px}summary{
 <div class="field"><label for="bpm">TEMPO · BPM</label><input class="input" id="bpm" type="number" inputmode="numeric" min="60" max="220" step="1" value="120"></div>
 <div class="field"><label for="difficulty">DIFFICULTÉ</label><select class="input" id="difficulty"><option value="easy">Détente</option><option value="normal" selected>Classique</option><option value="hard">Expert</option></select></div>
 </div>
+<button class="btn secondary" id="tapTempoBtn" style="width:100%;margin-top:9px">TAPER LE TEMPO · 4 TAPS</button>
+<p class="help" id="tempoStatus">Tape quatre fois en rythme pour estimer le BPM, puis ajuste-le si besoin.</p>
 <p class="help">Astuce : ajuste le BPM pour rapprocher les tuiles du rythme de ton morceau. La synchronisation automatique n'est pas possible avec le lecteur YouTube intégré.</p>
 <div class="play-layout"><button class="btn" id="startBtn" disabled>▶ LANCER LA PARTIE</button><button class="btn secondary" id="pauseBtn" disabled>Ⅱ PAUSE</button></div>
 </section>
@@ -105,7 +107,7 @@ const $=id=>document.getElementById(id);
 const KEY='musicTilesYouTubeKeyV1',BEST='musicTilesBestV2';
 let yt=null,ytReady=false,videoId='',videoTitle='',videoThumb='',running=false,paused=false,raf=0,lastFrame=0,lastSpawn=0,tiles=[],score=0,combo=0,hits=0,misses=0,beat=0,spawnEvery=500,travelMs=1450,spawnTimer=0;
 let currentVibe='cosmic',vibeLabel='Ambiance cosmique',vibeHint='Palette néon par défaut';
-let waitingForPlayback=false,audioCtx=null,lastScheduledBeat=-1,gameStartMediaTime=0,beatOffset=0;
+let waitingForPlayback=false,audioCtx=null,lastScheduledBeat=-1,gameStartMediaTime=0,beatOffset=0,tapTimes=[];
 const BEST_SCORE=Number(localStorage.getItem(BEST)||localStorage.getItem('musicTilesBestV1')||0);
 $('best').textContent=BEST_SCORE.toLocaleString('fr-FR');
 $('apiKey').value=localStorage.getItem(KEY)||'';
@@ -138,6 +140,7 @@ async function search(){
  finally{btn.disabled=false;btn.textContent='CHERCHER'}
 }
 $('searchBtn').addEventListener('click',search);$('query').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();search()}});
+$('tapTempoBtn').addEventListener('click',()=>{const now=performance.now();if(tapTimes.length&&now-tapTimes[tapTimes.length-1]>2200)tapTimes=[];tapTimes.push(now);$('tempoStatus').textContent='Tap '+tapTimes.length+'/4 — continue à taper sur les temps.';if(tapTimes.length===4){const gaps=tapTimes.slice(1).map((t,i)=>t-tapTimes[i]).sort((a,b)=>a-b);const interval=gaps[1];const bpm=Math.max(60,Math.min(220,Math.round(60000/interval)));$('bpm').value=String(bpm);$('tempoStatus').textContent='Tempo estimé : '+bpm+' BPM. Tu peux le corriger manuellement.';tapTimes=[];}});
 function detectVibe(title){
  const s=(title||'').toLowerCase();
  const rules=[
