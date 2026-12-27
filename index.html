@@ -104,6 +104,7 @@ const $=id=>document.getElementById(id);
 const KEY='musicTilesYouTubeKeyV1',BEST='musicTilesBestV2';
 let yt=null,ytReady=false,videoId='',videoTitle='',videoThumb='',running=false,paused=false,raf=0,lastFrame=0,lastSpawn=0,tiles=[],score=0,combo=0,hits=0,misses=0,beat=0,spawnEvery=500,travelMs=1450,spawnTimer=0;
 let currentVibe='cosmic',vibeLabel='Ambiance cosmique',vibeHint='Palette néon par défaut';
+let waitingForPlayback=false,audioCtx=null,lastScheduledBeat=-1,gameStartMediaTime=0,beatOffset=0;
 const BEST_SCORE=Number(localStorage.getItem(BEST)||localStorage.getItem('musicTilesBestV1')||0);
 $('best').textContent=BEST_SCORE.toLocaleString('fr-FR');
 $('apiKey').value=localStorage.getItem(KEY)||'';
@@ -184,7 +185,7 @@ function selectVideo(id,title,thumb){
 window.onYouTubeIframeAPIReady=()=>{
  yt=new YT.Player('player',{width:'100%',height:'100%',videoId:'',playerVars:{playsinline:1,rel:0,controls:1,fs:0,iv_load_policy:3,modestbranding:1},events:{
  onReady:()=>{ytReady=true;if(videoId){yt.cueVideoById(videoId);$('startBtn').disabled=false}status(videoId?'Morceau prêt. Appuie sur LANCER LA PARTIE.':'Lecteur prêt. Recherche un morceau YouTube.')},
- onStateChange:e=>{if(e.data===YT.PlayerState.ENDED&&running)endGame('Morceau terminé');},
+ onStateChange:e=>{if(e.data===YT.PlayerState.PLAYING&&waitingForPlayback){waitingForPlayback=false;beginSyncedGame()}if(e.data===YT.PlayerState.ENDED&&(running||waitingForPlayback))endGame('Morceau terminé');},
  onError:e=>{status('YouTube ne permet pas de lire cette vidéo ici. Choisis une autre vidéo.');if(running)endGame('Vidéo indisponible');}
  }});
 };
@@ -202,18 +203,26 @@ function clearTiles(){for(const t of tiles)t.el.remove();tiles=[]}
 function resetStats(){score=0;combo=0;hits=0;misses=0;beat=0;refreshStats();$('feedback').textContent='Bonne chance !'}
 function startGame(){
  if(!videoId||!ytReady){status('Choisis d’abord une vidéo YouTube.');return}
- clearTiles();resetStats();running=true;paused=false;lastFrame=performance.now();lastSpawn=lastFrame;spawnEvery=60000/Math.max(60,Math.min(220,Number($('bpm').value)||120));travelMs=currentVibe==='chill'?1750:currentVibe==='electro'?1320:1450;
- $('overlay').style.display='none';$('gameState').textContent='EN JEU';$('startBtn').disabled=true;$('pauseBtn').disabled=false;$('pauseBtn').textContent='Ⅱ PAUSE';$('stopBtn').disabled=false;$('restartBtn').disabled=false;
- try{yt.loadVideoById({videoId, startSeconds:0});}catch(e){yt.playVideo()}
- cancelAnimationFrame(raf);raf=requestAnimationFrame(loop);
+ clearTiles();resetStats();running=false;paused=false;waitingForPlayback=true;lastScheduledBeat=-1;
+ spawnEvery=60000/Math.max(60,Math.min(220,Number($('bpm').value)||120));travelMs=spawnEvery*3;
+ $('overlay').style.display='none';$('gameState').textContent='SYNCHRONISATION';$('feedback').textContent='Accroche-toi, le morceau démarre…';$('startBtn').disabled=true;$('pauseBtn').disabled=false;$('pauseBtn').textContent='Ⅱ PAUSE';$('stopBtn').disabled=false;$('restartBtn').disabled=false;
+ try{if(!audioCtx)audioCtx=new (window.AudioContext||window.webkitAudioContext)();if(audioCtx.state==='suspended')audioCtx.resume();}catch(e){}
+ try{yt.loadVideoById({videoId, startSeconds:0});}catch(e){waitingForPlayback=false;yt.playVideo()}
+ cancelAnimationFrame(raf);
+}
+function beginSyncedGame(){
+ if(!waitingForPlayback&&running)return;
+ waitingForPlayback=false;running=true;paused=false;gameStartMediaTime=yt.getCurrentTime();beatOffset=gameStartMediaTime;lastScheduledBeat=-1;
+ lastFrame=performance.now();lastSpawn=lastFrame;raf=requestAnimationFrame(loop);$('gameState').textContent='EN JEU';$('feedback').textContent='Le rythme est lancé — joue !';
 }
 function pauseGame(){
+ if(waitingForPlayback){waitingForPlayback=false;yt.pauseVideo();endGame('Partie annulée');return}
  if(!running)return;
  if(!paused){paused=true;yt.pauseVideo();cancelAnimationFrame(raf);$('pauseBtn').textContent='▶ REPRENDRE';$('gameState').textContent='PAUSE';showOverlay('Ⅱ','Pause','Ta partie est en pause. Reprends quand tu es prêt.','REPRENDRE');}
  else{paused=false;lastFrame=performance.now();lastSpawn=lastFrame;$('overlay').style.display='none';$('pauseBtn').textContent='Ⅱ PAUSE';$('gameState').textContent='EN JEU';yt.playVideo();raf=requestAnimationFrame(loop)}
 }
 function endGame(reason){
- if(!running&&!paused)return;running=false;paused=false;cancelAnimationFrame(raf);if(ytReady)yt.pauseVideo();
+ if(!running&&!paused&&!waitingForPlayback)return;running=false;paused=false;waitingForPlayback=false;cancelAnimationFrame(raf);if(ytReady)yt.pauseVideo();
  const best=Number(localStorage.getItem(BEST)||localStorage.getItem('musicTilesBestV1')||0);if(score>best)localStorage.setItem(BEST,String(score));
  refreshStats();$('gameState').textContent='TERMINÉ';$('startBtn').disabled=false;$('pauseBtn').disabled=true;$('stopBtn').disabled=true;$('pauseBtn').textContent='Ⅱ PAUSE';
  showOverlay('🏁','Bien joué !',reason+' · Score : '+score.toLocaleString('fr-FR')+' · Précision : '+$('accuracy').textContent,'REJOUER');
@@ -246,21 +255,26 @@ function spawn(){
 function loop(now){
  if(!running||paused)return;
  const dt=Math.min(45,now-lastFrame);lastFrame=now;
- const bpm=Math.max(60,Math.min(220,Number($('bpm').value)||120));spawnEvery=60000/bpm;
- if(now-lastSpawn>=spawnEvery){spawn();lastSpawn=now}
+ const bpm=Math.max(60,Math.min(220,Number($('bpm').value)||120));spawnEvery=60000/bpm;travelMs=spawnEvery*3;
+ // Le temps média YouTube pilote la grille rythmique.
+ const mediaTime=ytReady?yt.getCurrentTime():0;const beatIndex=Math.floor((mediaTime-beatOffset)*1000/spawnEvery);
+ if(beatIndex>lastScheduledBeat&&mediaTime>=beatOffset){while(lastScheduledBeat<beatIndex){lastScheduledBeat++;spawn();}}
  const h=$('stage').clientHeight,hitY=h-69-61,move=(hitY+70)/travelMs;
  const remain=[];
- for(const t of tiles){t.y+=move*dt;t.el.style.top=t.y+'px';if(t.y>h-48){t.el.remove();combo=0;misses++;refreshStats();$('feedback').textContent='RATÉ · Garde le rythme';}else remain.push(t)}
+ for(const t of tiles){t.y+=move*dt;t.el.style.top=t.y+'px';if(t.y>h-48){t.el.remove();combo=0;misses++;refreshStats();$('feedback').textContent='RATÉ · Partie terminée';tiles=remain;endGame('Tu as raté une tuile');return}else remain.push(t)}
  tiles=remain;raf=requestAnimationFrame(loop);
+}
+function playTileTone(lane,quality){
+ try{if(!audioCtx)return;if(audioCtx.state==='suspended')audioCtx.resume();const now=audioCtx.currentTime,low=lane<2,frequency=low?[55,82.41][lane]:[261.63,392][lane-2];const osc=audioCtx.createOscillator(),gain=audioCtx.createGain(),filter=audioCtx.createBiquadFilter();osc.type=low?'triangle':'sine';osc.frequency.setValueAtTime(frequency,now);if(!low)osc.frequency.exponentialRampToValueAtTime(frequency*1.5,now+.11);filter.type='lowpass';filter.frequency.value=low?190:4200;gain.gain.setValueAtTime(.0001,now);gain.gain.exponentialRampToValueAtTime(quality==='PERFECT'?.22:.14,now+.008);gain.gain.exponentialRampToValueAtTime(.0001,now+(low?.19:.13));osc.connect(filter);filter.connect(gain);gain.connect(audioCtx.destination);osc.start(now);osc.stop(now+.22);}catch(e){}
 }
 function hit(lane){
  if(!running||paused)return;
  const stageH=$('stage').clientHeight,hitY=stageH-69-61;
  const possible=tiles.filter(t=>t.lane===lane).sort((a,b)=>Math.abs(a.y-hitY)-Math.abs(b.y-hitY));
- const t=possible[0];if(!t){combo=0;misses++;refreshStats();$('feedback').textContent='Trop tôt ou trop tard';return}
+ const t=possible[0];if(!t){combo=0;misses++;refreshStats();endGame('Mauvaise touche');return}
  const mode=$('difficulty').value,windowSize=mode==='easy'?88:mode==='hard'?52:76;
- const delta=Math.abs(t.y-hitY);if(delta>windowSize){combo=0;misses++;refreshStats();$('feedback').textContent='Hors tempo';return}
- const quality=delta<(mode==='hard'?18:25)?'PERFECT':delta<(mode==='hard'?34:48)?'SUPER':'GOOD';t.el.classList.add(quality.toLowerCase());t.el.remove();tiles=tiles.filter(x=>x!==t);hits++;combo++;score+=quality==='PERFECT'?150:quality==='SUPER'?110:80;refreshStats();$('feedback').textContent=quality+' · '+combo+' COMBO'+(combo%10===0?' 🔥':'');
+ const delta=Math.abs(t.y-hitY);if(delta>windowSize){combo=0;misses++;refreshStats();endGame('Tu as raté le timing');return}
+ const quality=delta<(mode==='hard'?18:25)?'PERFECT':delta<(mode==='hard'?34:48)?'SUPER':'GOOD';t.el.classList.add(quality.toLowerCase());t.el.remove();tiles=tiles.filter(x=>x!==t);hits++;combo++;score+=quality==='PERFECT'?150:quality==='SUPER'?110:80;playTileTone(lane,quality);refreshStats();$('feedback').textContent=quality+' · '+combo+' COMBO'+(combo%10===0?' 🔥':'');
  const best=Number(localStorage.getItem(BEST)||localStorage.getItem('musicTilesBestV1')||0);if(score>best){localStorage.setItem(BEST,String(score));$('best').textContent=score.toLocaleString('fr-FR')}
 }
 document.querySelectorAll('#hitgrid button').forEach(b=>{b.addEventListener('pointerdown',e=>{e.preventDefault();hit(Number(b.dataset.lane))})});
