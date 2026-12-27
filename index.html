@@ -272,6 +272,68 @@ const vibeInfo={
  chill:['CHILL / DOUX','Formes douces et ambiance aquatique'],
  cosmic:['COSMIC / MIX','Palette néon polyvalente']
 };
+function hashText(value){
+ let hash=2166136261;for(let i=0;i<value.length;i++){hash^=value.charCodeAt(i);hash=Math.imul(hash,16777619)}
+ return hash>>>0;
+}
+let songArrangement=null;
+function makeArrangement(title,id,vibe){
+ const seed=hashText(String(title)+'|'+String(id));
+ const scales=[[0,2,4,7,9],[0,2,3,7,9],[0,3,5,7,10],[0,2,5,7,9]];
+ const scale=scales[seed%scales.length],root=40+(seed%13);
+ const progressions=[[0,3,4,2],[0,4,2,3],[0,2,3,4],[0,3,1,4]];
+ const progression=progressions[(seed>>>4)%progressions.length];
+ const motifs=[
+  [0,2,4,2,1,3,4,3],[0,3,2,4,2,1,3,2],
+  [4,2,1,3,0,2,3,1],[0,1,3,4,3,2,1,2]
+ ];
+ return {seed,root,scale,progression,motif:motifs[(seed>>>8)%motifs.length],vibe};
+}
+function midiHz(note){return 440*Math.pow(2,(note-69)/12)}
+function envelopeTone(freq,when,duration,volume,type='sine',endFreq=null){
+ if(!audioCtx||!soundEnabled)return;
+ const osc=audioCtx.createOscillator(),gain=audioCtx.createGain(),filter=audioCtx.createBiquadFilter();
+ osc.type=type;osc.frequency.setValueAtTime(freq,when);
+ if(endFreq)osc.frequency.exponentialRampToValueAtTime(Math.max(20,endFreq),when+Math.min(.16,duration));
+ filter.type='lowpass';filter.frequency.value=songArrangement?.vibe==='chill'?1500:5200;
+ gain.gain.setValueAtTime(.0001,when);gain.gain.exponentialRampToValueAtTime(volume,when+.012);
+ gain.gain.exponentialRampToValueAtTime(.0001,when+duration);
+ osc.connect(filter);filter.connect(gain);gain.connect(audioCtx.destination);
+ osc.start(when);osc.stop(when+duration+.025);
+}
+function kick(when){
+ envelopeTone(115,when,.2,.22,'sine',42);
+}
+function hat(when,volume=.035){
+ if(!audioCtx||!soundEnabled)return;
+ const length=Math.floor(audioCtx.sampleRate*.055),buffer=audioCtx.createBuffer(1,length,audioCtx.sampleRate),data=buffer.getChannelData(0);
+ for(let i=0;i<length;i++)data[i]=(Math.random()*2-1)*(1-i/length);
+ const source=audioCtx.createBufferSource(),filter=audioCtx.createBiquadFilter(),gain=audioCtx.createGain();
+ source.buffer=buffer;filter.type='highpass';filter.frequency.value=6500;
+ gain.gain.setValueAtTime(volume,when);gain.gain.exponentialRampToValueAtTime(.0001,when+.05);
+ source.connect(filter);filter.connect(gain);gain.connect(audioCtx.destination);source.start(when);source.stop(when+.06);
+}
+function playBackingBeat(index){
+ if(!audioCtx||!soundEnabled||!songArrangement)return;
+ if(audioCtx.state==='suspended')audioCtx.resume();
+ const a=songArrangement,when=audioCtx.currentTime+.025;
+ const step=index%16,bar=Math.floor(index/4),chord=a.progression[bar%a.progression.length];
+ const bassDegree=a.scale[(chord+((step%4===2)?2:0))%a.scale.length];
+ const bass=midiHz(a.root-12+bassDegree);
+ kick(when);
+ envelopeTone(bass,when,.28,.105,'triangle',bass*.94);
+ hat(when+.01,step%2===0?.028:.018);
+ if(step%4===2)hat(when+.015,.045);
+ if(step%4===0){
+  const chordNotes=[0,2,4].map(n=>midiHz(a.root+12+a.scale[(chord+n)%a.scale.length]));
+  chordNotes.forEach((hz,i)=>envelopeTone(hz,when+.015,.72,.025,'sine'));
+ }
+ if(step%2===0){
+  const degree=a.scale[a.motif[(index/2)%a.motif.length|0]];
+  const lead=midiHz(a.root+24+degree);
+  envelopeTone(lead,when+.025,.19,.045,a.vibe==='rock'?'sawtooth':'triangle',lead*1.012);
+ }
+}
 function applyVibe(vibe){
  currentVibe=vibeInfo[vibe]?vibe:'cosmic';
  $('stage').dataset.vibe=currentVibe;
@@ -292,6 +354,8 @@ function selectVideo(id,title,thumb){
  if(running||paused||waitingForPlayback)endGame('Morceau changé');
  videoId=id;videoTitle=title;videoThumb=thumb;
  applyVibe(detectVibe(title));
+ songArrangement=makeArrangement(title,id,currentVibe);
+ $('vibeHint').textContent='Bande-son originale · '+(songArrangement.root)+' · arrangement unique';
  refineVibeFromYouTube(id,title);
  $('selected').hidden=false;$('selectedThumb').src=thumb;$('selectedThumb').alt='';$('selectedTitle').textContent=title;
  $('startBtn').disabled=!ytReady;$('restartBtn').disabled=false;
@@ -374,14 +438,22 @@ function loop(now){
  const bpm=Math.max(60,Math.min(220,Number($('bpm').value)||120));spawnEvery=60000/bpm;travelMs=spawnEvery*3;
  // Le temps média YouTube pilote le spawn et la position : pause/buffering figent les tuiles.
  const mediaNow=getMediaTime();const beatIndex=Math.floor((mediaNow-beatOffset)*1000/spawnEvery);
- if(beatIndex>lastScheduledBeat&&mediaNow>=beatOffset){while(lastScheduledBeat<beatIndex){lastScheduledBeat++;spawn(lastScheduledBeat,beatOffset+lastScheduledBeat*spawnEvery/1000);}}
+ if(beatIndex>lastScheduledBeat&&mediaNow>=beatOffset){while(lastScheduledBeat<beatIndex){lastScheduledBeat++;spawn(lastScheduledBeat,beatOffset+lastScheduledBeat*spawnEvery/1000);}playBackingBeat(beatIndex);}
  const h=$('stage').clientHeight,hitY=h-69-61;
  const remain=[];
  for(const t of tiles){const elapsed=Math.max(0,getMediaTime()-t.spawnMediaTime);t.y=-64+(hitY+64)*Math.min(1.5,elapsed/(spawnEvery*3/1000));t.el.style.top=t.y+'px';if(t.y>h-48){t.el.remove();combo=0;misses++;refreshStats();$('feedback').textContent='RATÉ · Partie terminée';tiles=remain;endGame('Tu as raté une tuile');return}else remain.push(t)}
  tiles=remain;raf=requestAnimationFrame(loop);
 }
 function playTileTone(lane,quality){
- try{if(!audioCtx||!soundEnabled)return;if(audioCtx.state==='suspended')audioCtx.resume();const now=audioCtx.currentTime,low=lane<2,frequency=low?[55,82.41][lane]:[261.63,392][lane-2];const osc=audioCtx.createOscillator(),gain=audioCtx.createGain(),filter=audioCtx.createBiquadFilter();osc.type=low?'triangle':'sine';osc.frequency.setValueAtTime(frequency,now);if(!low)osc.frequency.exponentialRampToValueAtTime(frequency*1.5,now+.11);filter.type='lowpass';filter.frequency.value=low?190:4200;gain.gain.setValueAtTime(.0001,now);gain.gain.exponentialRampToValueAtTime(quality==='PERFECT'?.22:.14,now+.008);gain.gain.exponentialRampToValueAtTime(.0001,now+(low?.19:.13));osc.connect(filter);filter.connect(gain);gain.connect(audioCtx.destination);osc.start(now);osc.stop(now+.22);}catch(e){}
+ try{
+  if(!audioCtx||!soundEnabled)return;if(audioCtx.state==='suspended')audioCtx.resume();
+  const a=songArrangement||makeArrangement(videoTitle,videoId,currentVibe),now=audioCtx.currentTime;
+  const degree=a.scale[(lane*2+(combo%3))%a.scale.length],octave=lane<2?0:2;
+  const root=a.root+octave*12+degree,frequency=midiHz(root);
+  const volume=quality==='PERFECT'?.19:quality==='SUPER'?.15:.115;
+  envelopeTone(frequency,now,.22,volume,lane<2?'triangle':'sine',frequency*(quality==='PERFECT'?1.5:1.12));
+  if(quality==='PERFECT')envelopeTone(midiHz(root+7),now+.012,.16,.045,'sine');
+ }catch(e){}
 }
 function hit(lane){
  if(!running||paused)return;
