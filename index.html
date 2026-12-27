@@ -179,6 +179,7 @@ summary{font-size:12px}
  <label for="audioFile">MODE MUSIQUE RÉELLE · IMPORTER UN FICHIER AUDIO</label>
  <input class="input" id="audioFile" type="file" accept="audio/*">
  <p class="help" id="audioStatus">Importe un fichier audio de ton téléphone pour que le jeu détecte les vrais impacts du morceau. Le fichier reste sur ton appareil.</p>
+ <button class="btn secondary" id="applyDetectedBpm" type="button" hidden style="width:100%;margin-top:8px">APPLIQUER LE TEMPO DÉTECTÉ</button>
 </div>
 <audio id="localAudio" preload="metadata" style="display:none"></audio>
 
@@ -316,6 +317,13 @@ $('audioFile').addEventListener('change',async()=>{
    event.duration=Math.max(0,Math.min(1.45,end-event.time));
   }
   buildAudioChart();
+  const detectedBpm=estimateChartTempo(audioChartGroups);
+  const applyTempo=$('applyDetectedBpm');
+  if(detectedBpm){
+   applyTempo.hidden=false;applyTempo.textContent='APPLIQUER LE TEMPO INDICATIF · '+detectedBpm+' BPM';
+   applyTempo.dataset.bpm=String(detectedBpm);
+   $('tempoStatus').textContent='Tempo indicatif détecté dans le fichier : '+detectedBpm+' BPM. Vérifie à l’oreille avant de l’appliquer.';
+  }else{applyTempo.hidden=true;delete applyTempo.dataset.bpm;}
   audioChartCursor=0;audioChartReady=true;
   const bpm=Math.max(60,Math.min(220,Number($('bpm').value)||120));audioChartTravel=(60000/bpm*3)/1000;
   const minutes=Math.floor(decoded.duration/60),seconds=Math.round(decoded.duration%60).toString().padStart(2,'0');
@@ -337,6 +345,24 @@ function setupAudioAnalysis(){
   if(audioCtx.state==='suspended')audioCtx.resume();
   return true;
  }catch(error){$('audioStatus').textContent='Analyse audio indisponible sur ce navigateur. Essaie Safari à jour.';return false}
+}
+function estimateChartTempo(groups){
+ const times=groups.map(group=>group.time).filter(Number.isFinite).sort((a,b)=>a-b);
+ const intervals=[];
+ for(let i=1;i<times.length;i++){const gap=times[i]-times[i-1];if(gap>=.24&&gap<=1.6)intervals.push(gap);}
+ if(intervals.length<8)return null;
+ let best={bpm:0,score:0};
+ for(let bpm=70;bpm<=180;bpm++){
+  let score=0;
+  for(const gap of intervals){
+   const beats=gap*bpm/60,nearest=Math.max(1,Math.round(beats)),error=Math.abs(beats-nearest);
+   if(error<.13)score+=(1-error/.13);
+  }
+  // Prefer a stable middle tempo when half/double-time candidates are nearly tied.
+  const adjusted=score-Math.abs(bpm-112)*.0015;
+  if(adjusted>best.score)best={bpm,score:adjusted};
+ }
+ return best.score>=intervals.length*.22?best.bpm:null;
 }
 function buildAudioChart(){
  const difficulty=$('difficulty').value,minGap=difficulty==='easy'?.115:difficulty==='hard'?.068:.088,maxChord=difficulty==='easy'?1:difficulty==='hard'?3:2;
@@ -410,6 +436,13 @@ async function search(){
  finally{btn.disabled=false;btn.textContent='CHERCHER'}
 }
 $('searchBtn').addEventListener('click',search);$('query').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();search()}});
+$('applyDetectedBpm').addEventListener('click',()=>{
+ const bpm=Number($('applyDetectedBpm').dataset.bpm);
+ if(!Number.isFinite(bpm)||bpm<60||bpm>220)return;
+ $('bpm').value=String(bpm);storageSet(BPM_KEY,bpm);
+ $('tempoStatus').textContent='Tempo indicatif appliqué : '+bpm+' BPM. Tu peux encore le modifier.';
+ $('applyDetectedBpm').hidden=true;
+});
 $('tapTempoBtn').addEventListener('click',()=>{const now=performance.now();if(tapTimes.length&&now-tapTimes[tapTimes.length-1]>2200)tapTimes=[];tapTimes.push(now);$('tempoStatus').textContent='Tap '+tapTimes.length+'/4 — continue à taper sur les temps.';if(tapTimes.length===4){const gaps=tapTimes.slice(1).map((t,i)=>t-tapTimes[i]).sort((a,b)=>a-b);const interval=gaps[1];const bpm=Math.max(60,Math.min(220,Math.round(60000/interval)));$('bpm').value=String(bpm);storageSet(BPM_KEY,bpm);$('tempoStatus').textContent='Tempo estimé : '+bpm+' BPM. Tu peux le corriger manuellement.';tapTimes=[];}});
 function detectVibe(title){
  const s=(title||'').toLowerCase();
