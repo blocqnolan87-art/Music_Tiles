@@ -55,7 +55,11 @@ jobs:
             'function restoreReadyState(message)',
             "applyDetectedBpm",
             "Lecture toujours en pause.",
-            "estimateChartTempo"
+            "estimateChartTempo",
+            "gameRunToken",
+            "tile.travelSeconds",
+            "measured>=.32",
+            "holdRemaining"
           ];
           for (const item of required) {
             if (!html.includes(item)) throw new Error('Missing safeguard: ' + item);
@@ -68,5 +72,8 @@ jobs:
               throw new Error('Missing required UI element: ' + id);
             }
           }
-          console.log('Runtime safeguards and required UI checks passed');
+          if (html.includes('hitY')) throw new Error('Stale hit-line coordinate found');
+          if (!html.includes('t.y=-t.height+lineY*progress')) throw new Error('Tile travel must end on the hit line');
+          if (!html.includes('tile.y=-tile.height+lineY*progress')) throw new Error('Input hit testing must use current media position');
+          console.log('Runtime safeguards, tile geometry and restart checks passed');
           NODE
