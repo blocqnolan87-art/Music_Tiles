@@ -181,6 +181,7 @@ summary{font-size:12px}
 <div class="field"><label for="difficulty">DIFFICULTÉ</label><select class="input" id="difficulty"><option value="easy">Détente</option><option value="normal" selected>Classique</option><option value="hard">Expert</option></select></div>
 </div>
 <button class="btn secondary" id="tapTempoBtn" style="width:100%;margin-top:9px">TAPER LE TEMPO · 4 TAPS</button>
+<button class="btn ghost" id="audioToggle" type="button" aria-pressed="true" style="width:100%;margin-top:9px">♫ SONS DE JEU · ACTIVÉS</button>
 <p class="help" id="tempoStatus">Tape quatre fois en rythme pour estimer le BPM, puis ajuste-le si besoin.</p>
 <p class="help">Astuce : ajuste le BPM pour rapprocher les tuiles du rythme de ton morceau. La synchronisation automatique n'est pas possible avec le lecteur YouTube intégré.</p>
 <div class="play-layout"><button class="btn" id="startBtn" disabled>▶ LANCER LA PARTIE</button><button class="btn secondary" id="pauseBtn" disabled>Ⅱ PAUSE</button></div>
@@ -205,10 +206,10 @@ summary{font-size:12px}
 <script>
 'use strict';
 const $=id=>document.getElementById(id);
-const KEY='musicTilesYouTubeKeyV1',BEST='musicTilesBestV2';
+const KEY='musicTilesYouTubeKeyV1',BEST='musicTilesBestV2',BPM_KEY='musicTilesBpmV1',DIFF_KEY='musicTilesDifficultyV1';
 let yt=null,ytReady=false,videoId='',videoTitle='',videoThumb='',running=false,paused=false,raf=0,lastFrame=0,lastSpawn=0,tiles=[],score=0,combo=0,hits=0,misses=0,beat=0,spawnEvery=500,travelMs=1450,spawnTimer=0;
 let currentVibe='cosmic',vibeLabel='Ambiance cosmique',vibeHint='Palette néon par défaut';
-let waitingForPlayback=false,audioCtx=null,lastScheduledBeat=-1,gameStartMediaTime=0,beatOffset=0,tapTimes=[];
+let waitingForPlayback=false,audioCtx=null,lastScheduledBeat=-1,gameStartMediaTime=0,beatOffset=0,tapTimes=[],soundEnabled=true;
 function getMediaTime(){try{return ytReady&&yt?Math.max(0,Number(yt.getCurrentTime())||0):0}catch(error){return 0}}
 function storageGet(name){try{return localStorage.getItem(name)||''}catch(error){return ''}}
 function storageSet(name,value){try{localStorage.setItem(name,String(value));return true}catch(error){return false}}
@@ -216,6 +217,11 @@ function storageRemove(name){try{localStorage.removeItem(name);return true}catch
 const BEST_SCORE=Number(storageGet(BEST)||storageGet('musicTilesBestV1')||0);
 $('best').textContent=BEST_SCORE.toLocaleString('fr-FR');
 $('apiKey').value=storageGet(KEY);
+const savedBpm=Number(storageGet(BPM_KEY));if(savedBpm>=60&&savedBpm<=220)$('bpm').value=String(savedBpm);
+const savedDifficulty=storageGet(DIFF_KEY);if(['easy','normal','hard'].includes(savedDifficulty))$('difficulty').value=savedDifficulty;
+$('bpm').addEventListener('change',()=>{const value=Math.max(60,Math.min(220,Math.round(Number($('bpm').value)||120)));$('bpm').value=String(value);storageSet(BPM_KEY,value)});
+$('difficulty').addEventListener('change',()=>storageSet(DIFF_KEY,$('difficulty').value));
+$('audioToggle').addEventListener('click',()=>{soundEnabled=!soundEnabled;$('audioToggle').textContent=soundEnabled?'♫ SONS DE JEU · ACTIVÉS':'♫ SONS DE JEU · COUPÉS';$('audioToggle').setAttribute('aria-pressed',String(soundEnabled));$('feedback').textContent=soundEnabled?'Sons de jeu activés':'Sons de jeu coupés'});
 function status(s){$('status').textContent=s}
 function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function key(){return storageGet(KEY)}
@@ -375,7 +381,7 @@ function loop(now){
  tiles=remain;raf=requestAnimationFrame(loop);
 }
 function playTileTone(lane,quality){
- try{if(!audioCtx)return;if(audioCtx.state==='suspended')audioCtx.resume();const now=audioCtx.currentTime,low=lane<2,frequency=low?[55,82.41][lane]:[261.63,392][lane-2];const osc=audioCtx.createOscillator(),gain=audioCtx.createGain(),filter=audioCtx.createBiquadFilter();osc.type=low?'triangle':'sine';osc.frequency.setValueAtTime(frequency,now);if(!low)osc.frequency.exponentialRampToValueAtTime(frequency*1.5,now+.11);filter.type='lowpass';filter.frequency.value=low?190:4200;gain.gain.setValueAtTime(.0001,now);gain.gain.exponentialRampToValueAtTime(quality==='PERFECT'?.22:.14,now+.008);gain.gain.exponentialRampToValueAtTime(.0001,now+(low?.19:.13));osc.connect(filter);filter.connect(gain);gain.connect(audioCtx.destination);osc.start(now);osc.stop(now+.22);}catch(e){}
+ try{if(!audioCtx||!soundEnabled)return;if(audioCtx.state==='suspended')audioCtx.resume();const now=audioCtx.currentTime,low=lane<2,frequency=low?[55,82.41][lane]:[261.63,392][lane-2];const osc=audioCtx.createOscillator(),gain=audioCtx.createGain(),filter=audioCtx.createBiquadFilter();osc.type=low?'triangle':'sine';osc.frequency.setValueAtTime(frequency,now);if(!low)osc.frequency.exponentialRampToValueAtTime(frequency*1.5,now+.11);filter.type='lowpass';filter.frequency.value=low?190:4200;gain.gain.setValueAtTime(.0001,now);gain.gain.exponentialRampToValueAtTime(quality==='PERFECT'?.22:.14,now+.008);gain.gain.exponentialRampToValueAtTime(.0001,now+(low?.19:.13));osc.connect(filter);filter.connect(gain);gain.connect(audioCtx.destination);osc.start(now);osc.stop(now+.22);}catch(e){}
 }
 function hit(lane){
  if(!running||paused)return;
