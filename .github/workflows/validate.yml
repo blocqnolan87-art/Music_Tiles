@@ -58,7 +58,7 @@ jobs:
             "estimateChartTempo",
             "gameRunToken",
             "tile.travelSeconds",
-            "measured>=.32",
+            "measured>=.38",
             "holdRemaining"
           ];
           for (const item of required) {
