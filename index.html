@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#090817">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Music Tiles">
+<link rel="icon" href="./icon.svg" type="image/svg+xml">
+<link rel="manifest" href="./manifest.webmanifest">
+<title>Music Tiles</title>
+<style>
+:root{color-scheme:dark;--bg:#090817;--panel:#17142c;--line:#ffffff20;--cyan:#4deaff;--violet:#a77bff;--txt:#f7f5ff;--muted:#aaa5c4}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 50% -15%,#35235e 0,var(--bg) 55%);color:var(--txt);font-family:system-ui,-apple-system,BlinkMacSystemFont,sans-serif;min-height:100vh}
+main{width:min(100%,620px);margin:auto;padding:calc(15px + env(safe-area-inset-top)) 14px calc(30px + env(safe-area-inset-bottom))}
+header{display:flex;justify-content:space-between;align-items:center;padding:8px 4px 14px}.brand{font-weight:1000;letter-spacing:2px;font-size:21px}.brand span{color:var(--cyan)}.chip{font-size:10px;color:var(--muted);letter-spacing:1px}
+.panel{background:#17142ceF;border:1px solid var(--line);border-radius:20px;padding:15px;margin:12px 0;box-shadow:0 12px 36px #0004}
+h1{font-size:27px;line-height:1.06;margin:3px 0 9px}h2{font-size:16px;margin:0 0 10px}p{font-size:12px;line-height:1.5;color:var(--muted)}
+input,button{font:inherit}input[type=search],input[type=password],input[type=text],input[type=number]{width:100%;min-width:0;border-radius:12px;padding:12px;background:#0c0a1c;border:1px solid var(--line);color:white;outline:none}
+button{border:0;border-radius:12px;padding:12px 14px;font-weight:850;background:linear-gradient(110deg,var(--cyan),#9d8cff);color:#080817;cursor:pointer}
+button.secondary{background:#292542;color:white;border:1px solid var(--line)}button:disabled{opacity:.4}
+.searchrow{display:flex;gap:8px}.searchrow input{flex:1}.searchrow button{flex:0 0 auto}
+#status{font-size:12px;color:var(--cyan);min-height:18px;margin-top:8px}
+.results{display:grid;gap:9px;margin-top:12px}.result{display:grid;grid-template-columns:112px 1fr;gap:10px;padding:8px;background:#0d0b1d;border:1px solid var(--line);border-radius:13px;align-items:center}
+.result img{width:112px;aspect-ratio:16/9;object-fit:cover;border-radius:8px}.result strong{font-size:12px;display:block;line-height:1.3}.result small{display:block;color:var(--muted);font-size:10px;margin:4px 0 7px}.result button{padding:8px 11px;font-size:11px}
+#player{width:100%;aspect-ratio:16/9;background:#03030a;border-radius:13px;overflow:hidden}#player iframe{width:100%;height:100%;border:0}
+.controls{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-top:10px}.field label{display:block;color:var(--muted);font-size:10px;margin:0 0 5px;letter-spacing:.8px}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:10px}.stat{background:#0d0b1d;border-radius:12px;padding:9px;text-align:center}.stat b{font-size:21px;display:block}.stat small{font-size:9px;color:var(--muted);letter-spacing:1px}
+#stage{height:390px;position:relative;overflow:hidden;border-radius:15px;border:1px solid var(--line);background:linear-gradient(#0c0a1c,#1a1232);touch-action:pan-y}
+.lanes{position:absolute;inset:0;display:grid;grid-template-columns:repeat(4,1fr)}.lane{border-right:1px solid #ffffff17}.lane:last-child{border:0}
+.tile{position:absolute;width:21%;height:64px;border-radius:10px;background:linear-gradient(145deg,#55efff,#9474ff);box-shadow:0 0 17px #50dfff70;pointer-events:none}
+.hitline{position:absolute;bottom:68px;height:3px;width:100%;background:#ffffff9c;box-shadow:0 0 14px var(--cyan)}
+.hitgrid{position:absolute;inset:0;display:grid;grid-template-columns:repeat(4,1fr)}.hitgrid button{background:transparent;border:0;border-radius:0;padding:0}
+#overlay{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:22px;background:#090817b9}.overlaybox{max-width:280px}.overlaybox h2{font-size:22px}
+#feedback{height:22px;text-align:center;color:var(--cyan);font-size:12px;font-weight:800;padding-top:5px}
+details summary{cursor:pointer;color:var(--muted);font-size:12px}details .field{margin-top:10px}
+footer{text-align:center;color:#77718f;font-size:10px;padding:12px}
+@media(max-width:390px){#stage{height:350px}.result{grid-template-columns:96px 1fr}.result img{width:96px}}
+</style>
+</head>
+<body><main>
+<header><div class="brand">MUSIC<span>TILES</span></div><div class="chip">PIANO TILES · YOUTUBE</div></header>
+
+<section class="panel">
+ <div class="chip">TON JEU MUSICAL</div>
+ <h1>Trouve ton son.<br><span style="color:var(--cyan)">Joue le rythme.</span></h1>
+ <p>Recherche un morceau YouTube, sélectionne une vidéo intégrable et joue avec les quatre colonnes. Aucun téléchargement de musique.</p>
+ <div class="searchrow"><input id="query" type="search" placeholder="Titre ou artiste…" autocomplete="off"><button id="search">RECHERCHER</button></div>
+ <div id="status" role="status">Configure ta clé API dans les réglages pour activer la recherche.</div>
+ <div id="results" class="results"></div>
+ <details style="margin-top:12px" id="settings">
+  <summary>⚙ Réglages et clé YouTube API</summary>
+  <div class="field"><label for="apiKey">CLÉ API YOUTUBE DATA V3</label><input id="apiKey" type="password" autocomplete="off" placeholder="Colle ta clé API ici"></div>
+  <div class="controls"><button id="saveKey">ENREGISTRER</button><button class="secondary" id="forgetKey">EFFACER</button></div>
+  <p>La clé est enregistrée uniquement dans le stockage local de ce navigateur. Sur GitHub Pages, limite-la dans Google Cloud au domaine exact de ton site et à YouTube Data API v3. Ne partage pas cette clé.</p>
+ </details>
+</section>
+
+<section class="panel">
+ <h2>Lecteur YouTube</h2>
+ <div id="player"></div>
+ <div class="controls">
+  <div class="field"><label for="bpm">TEMPO (BPM)</label><input id="bpm" type="number" min="60" max="220" value="120"></div>
+  <div class="field"><label for="difficulty">DIFFICULTÉ</label><select id="difficulty" style="width:100%;padding:12px;border-radius:12px;background:#0c0a1c;color:white;border:1px solid var(--line)"><option value="easy">Facile</option><option value="normal" selected>Classique</option><option value="hard">Difficile</option></select></div>
+ </div>
+ <div class="controls"><button id="playGame" disabled>▶ JOUER</button><button class="secondary" id="stopGame">■ ARRÊTER</button></div>
+ <p>Le tempo est réglable manuellement : le lecteur YouTube officiel ne fournit pas le signal audio brut nécessaire à une détection automatique des beats. Lance la vidéo, ajuste le BPM et joue.</p>
+</section>
+
+<section class="panel">
+ <div class="stats"><div class="stat"><b id="score">0</b><small>SCORE</small></div><div class="stat"><b id="combo">0</b><small>COMBO</small></div><div class="stat"><b id="best">0</b><small>RECORD</small></div></div>
+ <div id="stage">
+  <div class="lanes"><div class="lane"></div><div class="lane"></div><div class="lane"></div><div class="lane"></div></div>
+  <div class="hitline"></div><div id="tiles"></div>
+  <div class="hitgrid"><button data-lane="0" aria-label="Colonne 1"></button><button data-lane="1" aria-label="Colonne 2"></button><button data-lane="2" aria-label="Colonne 3"></button><button data-lane="3" aria-label="Colonne 4"></button></div>
+  <div id="overlay"><div class="overlaybox"><h2>Prêt à jouer ?</h2><p>Recherche et sélectionne une vidéo YouTube, puis appuie sur JOUER.</p></div></div>
+ </div>
+ <div id="feedback">En attente d'un morceau…</div>
+ <p>Sur ordinateur : touches D · F · J · K. Sur iPhone : touche les colonnes.</p>
+</section>
+<footer>Music Tiles · Application web installable · Les vidéos sont lues par le lecteur officiel YouTube.</footer>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+let player=null,playerReady=false,selectedVideo=null,gameRunning=false,raf=0,tiles=[],score=0,combo=0,nextBeat=0,beatIndex=0,lastFrame=0;
+const BEST_KEY='musicTilesBestV1',API_KEY='musicTilesYouTubeKeyV1';
+$('best').textContent=localStorage.getItem(BEST_KEY)||'0';
+$('apiKey').value=localStorage.getItem(API_KEY)||'';
+$('saveKey').onclick=()=>{const k=$('apiKey').value.trim();if(!k){setStatus('Colle ta clé API avant d’enregistrer.');return}localStorage.setItem(API_KEY,k);setStatus('Clé enregistrée sur cet appareil. Tu peux rechercher.');};
+$('forgetKey').onclick=()=>{localStorage.removeItem(API_KEY);$('apiKey').value='';setStatus('Clé effacée de ce navigateur.');};
+function setStatus(s){$('status').textContent=s}
+function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+async function searchVideos(){
+ const q=$('query').value.trim(),key=localStorage.getItem(API_KEY);
+ if(!q){setStatus('Saisis un titre ou un artiste.');return}
+ if(!key){$('settings').open=true;setStatus('Ajoute ta clé API dans les réglages.');return}
+ $('search').disabled=true;setStatus('Recherche YouTube en cours…');$('results').innerHTML='';
+ try{
+  const url=new URL('https://youtube.googleapis.com/youtube/v3/search');
+  url.search=new URLSearchParams({part:'snippet',q,type:'video',maxResults:'10',videoEmbeddable:'true',videoSyndicated:'true',safeSearch:'moderate',relevanceLanguage:'fr',key}).toString();
+  const res=await fetch(url);const data=await res.json();
+  if(!res.ok)throw new Error(data.error?.message||'Erreur API '+res.status);
+  const items=(data.items||[]).filter(x=>x.id?.videoId);
+  if(!items.length){setStatus('Aucun résultat intégrable. Essaie un autre titre.');return}
+  setStatus(items.length+' résultats. Choisis une vidéo pour la charger.');
+  for(const item of items){
+   const id=item.id.videoId,sn=item.snippet,thumb=sn.thumbnails?.medium?.url||sn.thumbnails?.default?.url||'';
+   const card=document.createElement('article');card.className='result';
+   const img=document.createElement('img');img.src=thumb;img.alt='Miniature YouTube';
+   const body=document.createElement('div'),title=document.createElement('strong'),channel=document.createElement('small'),btn=document.createElement('button');
+   title.textContent=sn.title;channel.textContent=sn.channelTitle;btn.textContent='CHOISIR CE SON';btn.onclick=()=>chooseVideo(id,sn.title);
+   body.append(title,channel,btn);card.append(img,body);$('results').append(card);
+  }
+ }catch(e){setStatus('Recherche impossible : '+e.message+'. Vérifie la clé, ses restrictions et le quota.')}
+ finally{$('search').disabled=false}
+}
+$('search').onclick=searchVideos;$('query').addEventListener('keydown',e=>{if(e.key==='Enter')searchVideos()});
+function chooseVideo(id,title){
+ selectedVideo=id;
+ if(playerReady){player.cueVideoById(id);$('playGame').disabled=false;setStatus('Morceau sélectionné : '+title);$('overlay').innerHTML='<div class="overlaybox"><h2>Son chargé !</h2><p>Appuie sur JOUER pour lancer la vidéo et la partie.</p></div>';}
+ else{setStatus('Le lecteur YouTube se prépare. Réessaie dans quelques secondes.')}
+}
+window.onYouTubeIframeAPIReady=()=>{
+ player=new YT.Player('player',{width:'100%',height:'100%',videoId:'',playerVars:{playsinline:1,rel:0,enablejsapi:1},events:{
+  onReady:()=>{playerReady=true;if(selectedVideo){player.cueVideoById(selectedVideo);$('playGame').disabled=false}},
+  onStateChange:e=>{if(e.data===YT.PlayerState.ENDED)finishGame('Vidéo terminée. Score : '+score)},
+  onError:()=>{setStatus('Cette vidéo ne peut pas être lue ici. Choisis-en une autre.');finishGame('Vidéo indisponible.')}
+ }});
+};
+const apiScript=document.createElement('script');apiScript.src='https://www.youtube.com/iframe_api';document.head.appendChild(apiScript);
+function resetGame(){score=0;combo=0;tiles=[];$('tiles').innerHTML='';$('score').textContent='0';$('combo').textContent='0';}
+$('playGame').onclick=()=>{
+ if(!selectedVideo||!playerReady){setStatus('Sélectionne d’abord une vidéo YouTube.');return}
+ resetGame();gameRunning=true;beatIndex=0;lastFrame=performance.now();nextBeat=lastFrame+1000;
+ $('overlay').style.display='none';player.playVideo();cancelAnimationFrame(raf);gameLoop();
+};
+$('stopGame').onclick=()=>finishGame('Partie arrêtée. Score : '+score);
+function finishGame(message){gameRunning=false;cancelAnimationFrame(raf);if(playerReady)player.pauseVideo();$('overlay').style.display='grid';$('overlay').innerHTML='<div class="overlaybox"><h2>Partie terminée</h2><p>'+esc(message)+'</p><button id="replayButton">REJOUER</button></div>';$('replayButton').onclick=()=>$('playGame').click();}
+function spawnTile(){
+ const mode=$('difficulty').value,pattern=mode==='easy'?[Math.floor(Math.random()*4)]:mode==='hard'?[beatIndex%4,(beatIndex+2)%4]:[Math.floor(Math.random()*4)];
+ const lane=pattern[0],el=document.createElement('div');el.className='tile';el.style.left=(lane*25+2)+'%';$('tiles').append(el);
+ tiles.push({el,lane,y:-70,hit:false});
+ if(mode==='hard'&&beatIndex%4===3){const lane2=(lane+2)%4,el2=document.createElement('div');el2.className='tile';el2.style.left=(lane2*25+2)+'%';$('tiles').append(el2);tiles.push({el:el2,lane:lane2,y:-70,hit:false})}
+}
+function gameLoop(){
+ if(!gameRunning)return;
+ const now=performance.now(),dt=Math.min(now-lastFrame,50),bpm=Math.max(60,Math.min(220,Number($('bpm').value)||120)),interval=60000/bpm;
+ lastFrame=now;
+ if(now>=nextBeat){spawnTile();beatIndex++;nextBeat=now+interval}
+ const stageHeight=$('stage').clientHeight,speed=(stageHeight+80)/1400;
+ tiles=tiles.filter(t=>{t.y+=speed*dt;t.el.style.top=t.y+'px';if(t.y>stageHeight-20){t.el.remove();combo=0;$('combo').textContent='0';$('feedback').textContent='Raté !';return false}return true});
+ raf=requestAnimationFrame(gameLoop);
+}
+function hit(lane){
+ if(!gameRunning)return;
+ const target=$('stage').clientHeight-68-64;
+ const candidates=tiles.filter(t=>t.lane===lane).sort((a,b)=>Math.abs(a.y-target)-Math.abs(b.y-target));
+ const t=candidates[0];
+ if(t&&Math.abs(t.y-target)<78){t.el.remove();tiles=tiles.filter(x=>x!==t);combo++;score+=100+Math.min(combo,20)*5;$('score').textContent=score;$('combo').textContent=combo;$('feedback').textContent=combo%10===0?'🔥 '+combo+' COMBO !':'BIEN JOUÉ !';const best=Number(localStorage.getItem(BEST_KEY)||0);if(score>best){localStorage.setItem(BEST_KEY,String(score));$('best').textContent=score}}
+ else{$('feedback').textContent='Attends la tuile !'}
+}
+document.querySelectorAll('.hitgrid button').forEach(b=>b.addEventListener('pointerdown',e=>{e.preventDefault();hit(Number(b.dataset.lane))}));
+document.addEventListener('keydown',e=>{const m={d:0,f:1,j:2,k:3};if(m[e.key.toLowerCase()]!==undefined)hit(m[e.key.toLowerCase()])});
+if('serviceWorker'in navigator&&location.protocol.startsWith('http'))window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));
+</script>
+</body></html>
