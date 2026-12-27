@@ -313,25 +313,36 @@ function hat(when,volume=.035){
  gain.gain.setValueAtTime(volume,when);gain.gain.exponentialRampToValueAtTime(.0001,when+.05);
  source.connect(filter);filter.connect(gain);gain.connect(audioCtx.destination);source.start(when);source.stop(when+.06);
 }
-function playBackingBeat(index){
+let lastSongSection=-1;
+function getSongSection(mediaTime){
+ let duration=0;try{duration=ytReady&&yt?Number(yt.getDuration())||0:0}catch(error){}
+ const progress=duration>0?Math.max(0,Math.min(.999,mediaTime/duration)):((Math.floor(mediaTime*2)%64)/64);
+ const index=progress<.18?0:progress<.42?1:progress<.78?2:3;
+ return [{name:'INTRO',energy:.68},{name:'MONTÉE',energy:.92},{name:'DROP',energy:1.28},{name:'OUTRO',energy:.78}][index]&&{index,name:['INTRO','MONTÉE','DROP','OUTRO'][index],energy:[.68,.92,1.28,.78][index]};
+}
+function playBackingBeat(index,mediaTime){
  if(!audioCtx||!soundEnabled||!songArrangement)return;
  if(audioCtx.state==='suspended')audioCtx.resume();
- const a=songArrangement,when=audioCtx.currentTime+.025;
- const step=index%16,bar=Math.floor(index/4),chord=a.progression[bar%a.progression.length];
+ const a=songArrangement,when=audioCtx.currentTime+.025,section=getSongSection(mediaTime),energy=section.energy;
+ const step=index%16,bar=Math.floor(index/4),chord=a.progression[(bar+section.index)%a.progression.length];
  const bassDegree=a.scale[(chord+((step%4===2)?2:0))%a.scale.length];
  const bass=midiHz(a.root-12+bassDegree);
  kick(when);
- envelopeTone(bass,when,.28,.105,'triangle',bass*.94);
- hat(when+.01,step%2===0?.028:.018);
- if(step%4===2)hat(when+.015,.045);
+ envelopeTone(bass,when,.28,.105*energy,'triangle',bass*.94);
+ hat(when+.01,step%2===0?.028*energy:.018*energy);
+ if(step%4===2)hat(when+.015,.045*energy);
+ if(section.index>=2&&step%4===3)hat(when+.02,.052*energy);
  if(step%4===0){
   const chordNotes=[0,2,4].map(n=>midiHz(a.root+12+a.scale[(chord+n)%a.scale.length]));
-  chordNotes.forEach((hz,i)=>envelopeTone(hz,when+.015,.72,.025,'sine'));
+  chordNotes.forEach(hz=>envelopeTone(hz,when+.015,.72,.025*energy,'sine'));
  }
- if(step%2===0){
+ if(step%2===0||(section.index===2&&step%4===3)){
   const degree=a.scale[a.motif[(index/2)%a.motif.length|0]];
   const lead=midiHz(a.root+24+degree);
-  envelopeTone(lead,when+.025,.19,.045,a.vibe==='rock'?'sawtooth':'triangle',lead*1.012);
+  envelopeTone(lead,when+.025,.19,.045*energy,a.vibe==='rock'?'sawtooth':'triangle',lead*(section.index===2?1.035:1.012));
+ }
+ if(section.index===2&&step===15){
+  [0,2,4].forEach(n=>envelopeTone(midiHz(a.root+24+a.scale[(chord+n)%a.scale.length]),when+.035,.38,.04,'sawtooth'));
  }
 }
 function applyVibe(vibe){
@@ -419,7 +430,7 @@ function spawn(beatNumber=beat,spawnTime=getMediaTime()){
   cosmic:[0,2,3,1,2,0,1,3]
  };
  const pattern=patterns[currentVibe]||patterns.cosmic;
- let lane=mode==='easy'?Math.floor(Math.random()*4):pattern[beatNumber%pattern.length];
+ const section=getSongSection(spawnTime);\n let lane=mode==='easy'?Math.floor(Math.random()*4):pattern[(beatNumber+section.index*2)%pattern.length];
  if(mode==='hard'&&currentVibe==='rock')lane=(beatNumber%2===0?0:3);
  const addTile=(column,extra=false)=>{
   const el=document.createElement('div');el.className='tile'+(extra?' good':'');
@@ -438,7 +449,7 @@ function loop(now){
  const bpm=Math.max(60,Math.min(220,Number($('bpm').value)||120));spawnEvery=60000/bpm;travelMs=spawnEvery*3;
  // Le temps média YouTube pilote le spawn et la position : pause/buffering figent les tuiles.
  const mediaNow=getMediaTime();const beatIndex=Math.floor((mediaNow-beatOffset)*1000/spawnEvery);
- if(beatIndex>lastScheduledBeat&&mediaNow>=beatOffset){while(lastScheduledBeat<beatIndex){lastScheduledBeat++;spawn(lastScheduledBeat,beatOffset+lastScheduledBeat*spawnEvery/1000);}playBackingBeat(beatIndex);}
+ if(beatIndex>lastScheduledBeat&&mediaNow>=beatOffset){while(lastScheduledBeat<beatIndex){lastScheduledBeat++;spawn(lastScheduledBeat,beatOffset+lastScheduledBeat*spawnEvery/1000);}const section=getSongSection(mediaNow);if(section.index!==lastSongSection){lastSongSection=section.index;$('vibeHint').textContent='Bande-son originale · '+section.name+' · intensité '+Math.round(section.energy*100)+'%';}playBackingBeat(beatIndex,mediaNow);}
  const h=$('stage').clientHeight,hitY=h-69-61;
  const remain=[];
  for(const t of tiles){const elapsed=Math.max(0,getMediaTime()-t.spawnMediaTime);t.y=-64+(hitY+64)*Math.min(1.5,elapsed/(spawnEvery*3/1000));t.el.style.top=t.y+'px';if(t.y>h-48){t.el.remove();combo=0;misses++;refreshStats();$('feedback').textContent='RATÉ · Partie terminée';tiles=remain;endGame('Tu as raté une tuile');return}else remain.push(t)}
