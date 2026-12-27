@@ -319,7 +319,9 @@ $('audioFile').addEventListener('change',async()=>{
   audioChartCursor=0;audioChartReady=true;
   const bpm=Math.max(60,Math.min(220,Number($('bpm').value)||120));audioChartTravel=(60000/bpm*3)/1000;
   const minutes=Math.floor(decoded.duration/60),seconds=Math.round(decoded.duration%60).toString().padStart(2,'0');
-  const holdCount=audioChart.filter(event=>event.duration>.20).length,chordCount=audioChart.filter(event=>event.accent).length;\n  const roleCounts={bass:audioChart.filter(event=>event.role==='bass').length,impact:audioChart.filter(event=>event.role==='impact').length,melody:audioChart.filter(event=>event.role==='melody').length,texture:audioChart.filter(event=>event.role==='texture').length};\n  $('audioStatus').textContent='Partition prête · '+audioChart.length+' notes · '+holdCount+' longues · '+chordCount+' accords · '+roleCounts.bass+' graves · '+roleCounts.impact+' impacts · '+roleCounts.melody+' mélodies · '+roleCounts.texture+' textures · '+minutes+':'+seconds+'.';
+  const holdCount=audioChart.filter(event=>event.duration>.20).length,chordCount=audioChart.filter(event=>event.accent).length;
+  const roleCounts={bass:audioChart.filter(event=>event.role==='bass').length,impact:audioChart.filter(event=>event.role==='impact').length,melody:audioChart.filter(event=>event.role==='melody').length,texture:audioChart.filter(event=>event.role==='texture').length};
+  $('audioStatus').textContent='Partition prête · '+audioChart.length+' notes · '+holdCount+' longues · '+chordCount+' accords · '+roleCounts.bass+' graves · '+roleCounts.impact+' impacts · '+roleCounts.melody+' mélodies · '+roleCounts.texture+' textures · '+minutes+':'+seconds+'.';
   $('startBtn').disabled=false;$('restartBtn').disabled=false;
   status('Morceau analysé : '+audioChart.length+' notes synchronisées sont prêtes.');
  }catch(error){
