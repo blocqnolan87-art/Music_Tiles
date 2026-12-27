@@ -94,7 +94,7 @@ details{border-top:1px solid #ffffff12;margin-top:14px;padding-top:12px}summary{
 </div>
 <div class="feedback" id="feedback">En attente de ton morceau…</div>
 <div class="game-controls"><button class="btn secondary" id="restartBtn" disabled>↻ RECOMMENCER</button><button class="btn ghost" id="stopBtn" disabled>■ ARRÊTER</button></div>
-<p class="game-note">iPhone : touche les quatre colonnes. Clavier : D · F · J · K. Les tuiles ratées cassent ton combo.</p>
+<p class="game-note">iPhone : touche les quatre colonnes. Clavier : D · F · J · K. Les deux voies de gauche déclenchent des notes graves (basse), les deux de droite des notes aiguës. Une tuile ratée ou une mauvaise touche arrête immédiatement la musique et la partie. Les sons de touche sont synthétisés par le jeu ; YouTube ne fournit pas les pistes audio séparées.</p>
 </section>
 <footer class="bottom">MUSIC TILES · Fait pour jouer · Les vidéos restent hébergées et diffusées par YouTube.<br>Certains contenus peuvent refuser la lecture intégrée selon les restrictions de leur propriétaire.</footer>
 </main>
@@ -216,7 +216,7 @@ function beginSyncedGame(){
  lastFrame=performance.now();lastSpawn=lastFrame;raf=requestAnimationFrame(loop);$('gameState').textContent='EN JEU';$('feedback').textContent='Le rythme est lancé — joue !';
 }
 function pauseGame(){
- if(waitingForPlayback){waitingForPlayback=false;yt.pauseVideo();endGame('Partie annulée');return}
+ if(waitingForPlayback){endGame('Partie annulée');return}
  if(!running)return;
  if(!paused){paused=true;yt.pauseVideo();cancelAnimationFrame(raf);$('pauseBtn').textContent='▶ REPRENDRE';$('gameState').textContent='PAUSE';showOverlay('Ⅱ','Pause','Ta partie est en pause. Reprends quand tu es prêt.','REPRENDRE');}
  else{paused=false;lastFrame=performance.now();lastSpawn=lastFrame;$('overlay').style.display='none';$('pauseBtn').textContent='Ⅱ PAUSE';$('gameState').textContent='EN JEU';yt.playVideo();raf=requestAnimationFrame(loop)}
