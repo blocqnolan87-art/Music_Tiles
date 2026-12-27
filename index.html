@@ -230,6 +230,7 @@ let yt=null,ytReady=false,videoId='',videoTitle='',videoThumb='',localAudioMode=
 let currentVibe='cosmic',vibeLabel='Ambiance cosmique',vibeHint='Palette néon par défaut';
 let waitingForPlayback=false,audioCtx=null,lastScheduledBeat=-1,gameStartMediaTime=0,beatOffset=0,tapTimes=[],soundEnabled=false;
 let audioChart=[],audioChartGroups=[],audioChartCursor=0,audioChartReady=false,audioChartTravel=1.5,audioAnalysisToken=0,heldLanes=new Set(),gameRunToken=0;
+let audioLaneProfiles=[],audioFingerprint=0;
 function getMediaTime(){try{if(localAudioMode)return Math.max(0,Number($('localAudio').currentTime)||0);return ytReady&&yt?Math.max(0,Number(yt.getCurrentTime())||0):0}catch(error){return 0}}
 $('audioFile').addEventListener('change',async()=>{
  const file=$('audioFile').files?.[0];if(!file)return;
@@ -281,6 +282,24 @@ $('audioFile').addEventListener('change',async()=>{
     rows.push({time:start/sampleRate,level,flux:Math.max(0,level-previous)});
    }
   }
+  // Profil spectral par section : chaque morceau obtient sa propre cartographie des voies.
+  const segmentCount=8,segmentLength=decoded.duration/segmentCount;
+  audioLaneProfiles=Array.from({length:segmentCount},(_,segment)=>{
+   const from=segment*segmentLength,to=(segment+1)*segmentLength;
+   const strengths=fluxes.map(rows=>{
+    let sum=0,count=0;
+    for(const row of rows)if(row.time>=from&&row.time<to){sum+=row.flux;count++;}
+    return count?sum/count:0;
+   });
+   const ranked=[0,1,2,3].sort((a,b)=>strengths[b]-strengths[a]||a-b);
+   const scale=Math.max(...strengths,.000001);
+   const signature=strengths.map(value=>Math.round(value/scale*100)).join("-");
+   const rotation=hashText(signature+"|"+segment)%4;
+   const laneMap=[];
+   ranked.forEach((band,rank)=>{laneMap[band]=(rank+rotation)%4;});
+   return laneMap;
+  });
+  audioFingerprint=hashText(audioLaneProfiles.map(map=>map.join("")).join("|")+"|"+Math.round(decoded.duration));
   const candidates=[];
   for(let band=0;band<4;band++){
    const rows=fluxes[band],positive=rows.map(row=>row.flux).filter(value=>value>0).sort((a,b)=>a-b);
@@ -333,7 +352,7 @@ $('audioFile').addEventListener('change',async()=>{
   const minutes=Math.floor(decoded.duration/60),seconds=Math.round(decoded.duration%60).toString().padStart(2,'0');
   const holdCount=audioChart.filter(event=>event.duration>.20).length,chordCount=audioChart.filter(event=>event.accent).length;
   const roleCounts={bass:audioChart.filter(event=>event.role==='bass').length,impact:audioChart.filter(event=>event.role==='impact').length,melody:audioChart.filter(event=>event.role==='melody').length,texture:audioChart.filter(event=>event.role==='texture').length};
-  $('audioStatus').textContent='Partition prête · '+audioChart.length+' notes · '+holdCount+' longues · '+chordCount+' accords · '+roleCounts.bass+' graves · '+roleCounts.impact+' impacts · '+roleCounts.melody+' mélodies · '+roleCounts.texture+' textures · '+minutes+':'+seconds+'.';
+  $('audioStatus').textContent='Partition analysée · '+audioChart.length+' notes · '+holdCount+' longues · '+chordCount+' accords · '+roleCounts.bass+' graves · '+roleCounts.impact+' impacts · '+roleCounts.melody+' mélodies · '+roleCounts.texture+' textures · '+minutes+':'+seconds+' · signature '+audioFingerprint.toString(16).slice(0,5)+'.';
   $('startBtn').disabled=false;$('restartBtn').disabled=false;
   status('Morceau analysé : '+audioChart.length+' notes synchronisées sont prêtes.');
  }catch(error){
@@ -383,7 +402,12 @@ function buildAudioChart(){
  for(const group of selected)group.items.slice(0,maxChord).forEach((event,index)=>{
   const duration=Math.min(difficulty==='hard'?1.35:difficulty==='normal'?1.05:.75,event.duration||0);
   const role=event.band===0?'bass':event.band===1?(duration<.18?'impact':'bass'):event.band===2?(duration<.16?'impact':'melody'):(duration<.18?'impact':'texture');
-  audioChart.push({time:group.time,lane:event.band,accent:index>0,duration,role});
+  const segment=Math.min(7,Math.max(0,Math.floor(group.time/Math.max(.001,($('localAudio').duration||1)/8))));
+  const profile=audioLaneProfiles[segment]||[0,1,2,3];
+  let lane=profile[event.band]??event.band;
+  const intensity=event.flux/(Math.max(.000001,...group.items.map(item=>item.flux)));
+  if(intensity>.82&&group.items.length===1)lane=(lane+(audioFingerprint%3===0?1:audioFingerprint%3===1?3:0))%4;
+  audioChart.push({time:group.time,lane,accent:index>0,duration,role,sourceBand:event.band});
  });
  audioChart.sort((a,b)=>a.time-b.time||a.lane-b.lane);
  // Évite qu'une longue note bloque une nouvelle note qui arrive sur la même voie.
@@ -558,7 +582,7 @@ async function refineVibeFromYouTube(id,title){
  }catch(error){/* Keep the first title-based theme if metadata is unavailable. */}
 }
 function selectVideo(id,title,thumb){
- audioAnalysisToken++;audioChartReady=false;audioChartGroups=[];audioChart=[];
+ audioAnalysisToken++;audioChartReady=false;audioChartGroups=[];audioChart=[];audioLaneProfiles=[];audioFingerprint=0;
  if(running||paused||waitingForPlayback)endGame('Morceau changé');
  if(localAudioMode){$('localAudio').pause();localAudioMode=false;}videoId=id;videoTitle=title;videoThumb=thumb;$('selectedThumb').style.display='block';
  applyVibe(detectVibe(title));
