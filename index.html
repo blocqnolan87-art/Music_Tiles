@@ -619,7 +619,7 @@ function playTileTone(lane,quality){
 function hit(lane){
  if(!running||paused)return;
  const stageH=$('stage').clientHeight,hitY=stageH-69-61;
- const possible=tiles.filter(t=>t.lane===lane).sort((a,b)=>Math.abs(a.y-hitY)-Math.abs(b.y-hitY));
+ const possible=tiles.filter(t=>t.lane===lane).sort((a,b)=>Math.abs(a.y+a.height-hitY)-Math.abs(b.y+b.height-hitY));
  const t=possible[0];if(!t){combo=0;misses++;refreshStats();endGame('Mauvaise touche');return}
  const mode=$('difficulty').value,windowSize=mode==='easy'?88:mode==='hard'?52:76;
  const delta=Math.abs(t.y+t.height-hitY);if(delta>windowSize){combo=0;misses++;refreshStats();endGame('Tu as raté le timing');return}
