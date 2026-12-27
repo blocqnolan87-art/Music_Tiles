@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#080914">
+<meta name="theme-color" content="#070812">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -251,7 +251,7 @@ async function search(){
  finally{btn.disabled=false;btn.textContent='CHERCHER'}
 }
 $('searchBtn').addEventListener('click',search);$('query').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();search()}});
-$('tapTempoBtn').addEventListener('click',()=>{const now=performance.now();if(tapTimes.length&&now-tapTimes[tapTimes.length-1]>2200)tapTimes=[];tapTimes.push(now);$('tempoStatus').textContent='Tap '+tapTimes.length+'/4 — continue à taper sur les temps.';if(tapTimes.length===4){const gaps=tapTimes.slice(1).map((t,i)=>t-tapTimes[i]).sort((a,b)=>a-b);const interval=gaps[1];const bpm=Math.max(60,Math.min(220,Math.round(60000/interval)));$('bpm').value=String(bpm);$('tempoStatus').textContent='Tempo estimé : '+bpm+' BPM. Tu peux le corriger manuellement.';tapTimes=[];}});
+$('tapTempoBtn').addEventListener('click',()=>{const now=performance.now();if(tapTimes.length&&now-tapTimes[tapTimes.length-1]>2200)tapTimes=[];tapTimes.push(now);$('tempoStatus').textContent='Tap '+tapTimes.length+'/4 — continue à taper sur les temps.';if(tapTimes.length===4){const gaps=tapTimes.slice(1).map((t,i)=>t-tapTimes[i]).sort((a,b)=>a-b);const interval=gaps[1];const bpm=Math.max(60,Math.min(220,Math.round(60000/interval)));$('bpm').value=String(bpm);storageSet(BPM_KEY,bpm);$('tempoStatus').textContent='Tempo estimé : '+bpm+' BPM. Tu peux le corriger manuellement.';tapTimes=[];}});
 function detectVibe(title){
  const s=(title||'').toLowerCase();
  const rules=[
