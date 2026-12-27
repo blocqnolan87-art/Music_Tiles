@@ -566,11 +566,15 @@ function beginSyncedGame(){
  waitingForPlayback=false;running=true;paused=false;gameStartMediaTime=getMediaTime();beatOffset=gameStartMediaTime;lastScheduledBeat=-1;
  lastFrame=performance.now();lastSpawn=lastFrame;raf=requestAnimationFrame(loop);$('gameState').textContent='EN JEU';$('feedback').textContent='Le rythme est lancé — joue !';
 }
+function pauseActiveHolds(){
+ const now=getMediaTime();
+ for(const tile of tiles){if(!tile.holding)continue;tile.holdRemaining=Math.max(.08,tile.holdEndMediaTime-now);tile.holding=false;tile.pausedHold=true;tile.el.classList.remove('holding');tile.el.style.setProperty('--hold-progress','100%');heldLanes.delete(tile.lane);}
+}
 function pauseGame(){
- if(localAudioMode){if(waitingForPlayback){endGame('Partie annulée');return}if(!running)return;if(!paused){paused=true;$('localAudio').pause();cancelAnimationFrame(raf);$('pauseBtn').textContent='▶ REPRENDRE';$('gameState').textContent='PAUSE';showOverlay('Ⅱ','Pause','Ta partie est en pause.','REPRENDRE',()=>pauseGame())}else{$('localAudio').play().then(()=>{paused=false;$('overlay').style.display='none';$('pauseBtn').textContent='Ⅱ PAUSE';$('gameState').textContent='EN JEU';lastFrame=performance.now();raf=requestAnimationFrame(loop)}).catch(()=>{})}return}
+ if(localAudioMode){if(waitingForPlayback){endGame('Partie annulée');return}if(!running)return;if(!paused){pauseActiveHolds();paused=true;$('localAudio').pause();cancelAnimationFrame(raf);$('pauseBtn').textContent='▶ REPRENDRE';$('gameState').textContent='PAUSE';showOverlay('Ⅱ','Pause','Ta partie est en pause.','REPRENDRE',()=>pauseGame())}else{$('localAudio').play().then(()=>{paused=false;$('overlay').style.display='none';$('pauseBtn').textContent='Ⅱ PAUSE';$('gameState').textContent='EN JEU';lastFrame=performance.now();raf=requestAnimationFrame(loop)}).catch(()=>{})}return}
  if(waitingForPlayback){endGame('Partie annulée');return}
  if(!running)return;
- if(!paused){paused=true;yt.pauseVideo();cancelAnimationFrame(raf);$('pauseBtn').textContent='▶ REPRENDRE';$('gameState').textContent='PAUSE';showOverlay('Ⅱ','Pause','Ta partie est en pause. Reprends quand tu es prêt.','REPRENDRE',()=>pauseGame());}
+ if(!paused){pauseActiveHolds();paused=true;yt.pauseVideo();cancelAnimationFrame(raf);$('pauseBtn').textContent='▶ REPRENDRE';$('gameState').textContent='PAUSE';showOverlay('Ⅱ','Pause','Ta partie est en pause. Reprends quand tu es prêt.','REPRENDRE',()=>pauseGame());}
  else{yt.playVideo();/* The PLAYING event resumes the animation loop only when YouTube confirms playback. */}
 }
 function endGame(reason){
@@ -621,6 +625,7 @@ function loop(now){
  for(const t of tiles){
   // Progression synchronisée sur le média : équivalent à getMediaTime()-t.spawnMediaTime.
   const mediaNow=getMediaTime(),progress=Math.min(1.8,Math.max(0,(mediaNow-t.spawnMediaTime)/(spawnEvery*3/1000)));
+  if(t.pausedHold){t.y=hitY-t.height;t.el.style.top=t.y+'px';remain.push(t);continue;}
   if(t.holding){
    t.y=hitY-t.height;t.el.style.top=t.y+'px';
    const left=Math.max(0,t.holdEndMediaTime-mediaNow),ratio=left/Math.max(.001,t.holdDuration);
@@ -653,6 +658,7 @@ function hit(lane){
  const t=possible[0];if(!t){combo=0;misses++;refreshStats();endGame('Mauvaise touche');return}
  const mode=$('difficulty').value,windowSize=mode==='easy'?88:mode==='hard'?52:76;
  const delta=Math.abs(t.y+t.height-hitY);if(delta>windowSize){combo=0;misses++;refreshStats();endGame('Tu as raté le timing');return}
+ if(t.pausedHold){t.pausedHold=false;t.holding=true;t.holdEndMediaTime=getMediaTime()+Math.max(.08,t.holdRemaining||t.holdDuration);t.el.classList.add('holding');heldLanes.add(lane);$('feedback').textContent='MAINTIENS…';return}
  if(t.holdDuration>.20){if(t.holding)return;t.holding=true;t.holdEndMediaTime=getMediaTime()+t.holdDuration;t.el.classList.add('holding');t.el.style.setProperty('--hold-progress','100%');heldLanes.add(lane);$('feedback').textContent='MAINTIENS…';return}
  const quality=delta<(mode==='hard'?18:25)?'PERFECT':delta<(mode==='hard'?34:48)?'SUPER':'GOOD';t.el.classList.add(quality.toLowerCase());t.el.remove();tiles=tiles.filter(x=>x!==t);hits++;combo++;score+=quality==='PERFECT'?150:quality==='SUPER'?110:80;if(!localAudioMode)playTileTone(lane,quality);refreshStats();$('feedback').textContent=quality+' · '+combo+' COMBO'+(combo%10===0?' 🔥':'');
  const best=Number(storageGet(BEST)||storageGet('musicTilesBestV1')||0);if(score>best){storageSet(BEST,score);$('best').textContent=score.toLocaleString('fr-FR')}
@@ -662,7 +668,7 @@ document.querySelectorAll('#hitgrid button').forEach(b=>{b.addEventListener('poi
 const lanes={d:0,f:1,j:2,k:3};document.addEventListener('keydown',e=>{if(e.repeat)return;const lane=lanes[e.key.toLowerCase()];if(lane!==undefined&&!/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName)){e.preventDefault();heldLanes.add(lane);hit(lane)}if(e.code==='Space'&&!/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName)){e.preventDefault();pauseGame()}});
 document.addEventListener('keyup',e=>{const lane=lanes[e.key.toLowerCase()];if(lane!==undefined){releaseLane(lane);heldLanes.delete(lane)}});
 $('startBtn').addEventListener('click',startGame);$('pauseBtn').addEventListener('click',pauseGame);$('stopBtn').addEventListener('click',()=>endGame('Partie arrêtée'));$('restartBtn').addEventListener('click',()=>{if(videoId)startGame()});
-document.addEventListener('visibilitychange',()=>{if(document.hidden&&running&&!paused){paused=true;cancelAnimationFrame(raf);if(localAudioMode)$('localAudio').pause();else if(ytReady)yt.pauseVideo();$('pauseBtn').textContent='▶ REPRENDRE';$('gameState').textContent='PAUSE';$('feedback').textContent='Partie mise en pause car l’onglet est masqué.';showOverlay('Ⅱ','Pause automatique','La partie est en pause. Appuie sur reprendre quand tu es prêt.','REPRENDRE',()=>pauseGame())}});
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&running&&!paused){pauseActiveHolds();paused=true;cancelAnimationFrame(raf);if(localAudioMode)$('localAudio').pause();else if(ytReady)yt.pauseVideo();$('pauseBtn').textContent='▶ REPRENDRE';$('gameState').textContent='PAUSE';$('feedback').textContent='Partie mise en pause car l’onglet est masqué.';showOverlay('Ⅱ','Pause automatique','La partie est en pause. Appuie sur reprendre quand tu es prêt.','REPRENDRE',()=>pauseGame())}});
 $('localAudio').addEventListener('ended',()=>{if(running||waitingForPlayback)endGame('Morceau terminé')});
 if('serviceWorker'in navigator&&location.protocol==='https:')window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));
 </script>
