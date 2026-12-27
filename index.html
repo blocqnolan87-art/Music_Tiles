@@ -188,7 +188,7 @@ summary{font-size:12px}
 <div class="field"><label for="difficulty">DIFFICULTÉ</label><select class="input" id="difficulty"><option value="easy">Détente</option><option value="normal" selected>Classique</option><option value="hard">Expert</option></select></div>
 </div>
 <button class="btn secondary" id="tapTempoBtn" style="width:100%;margin-top:9px">TAPER LE TEMPO · 4 TAPS</button>
-<button class="btn ghost" id="audioToggle" type="button" aria-pressed="true" style="width:100%;margin-top:9px">♫ SONS DE JEU · ACTIVÉS</button>
+<button class="btn ghost" id="audioToggle" type="button" aria-pressed="true" style="width:100%;margin-top:9px">♫ SONS DE JEU · COUPÉS</button>
 <p class="help" id="tempoStatus">Tape quatre fois en rythme pour estimer le BPM, puis ajuste-le si besoin.</p>
 <p class="help">Astuce : ajuste le BPM pour rapprocher les tuiles du rythme de ton morceau. La synchronisation automatique n'est pas possible avec le lecteur YouTube intégré.</p>
 <div class="play-layout"><button class="btn" id="startBtn" disabled>▶ LANCER LA PARTIE</button><button class="btn secondary" id="pauseBtn" disabled>Ⅱ PAUSE</button></div>
@@ -216,7 +216,7 @@ const $=id=>document.getElementById(id);
 const KEY='musicTilesYouTubeKeyV1',BEST='musicTilesBestV2',BPM_KEY='musicTilesBpmV1',DIFF_KEY='musicTilesDifficultyV1';
 let yt=null,ytReady=false,videoId='',videoTitle='',videoThumb='',localAudioMode=false,localAudioUrl='',audioSourceNode=null,analyser=null,frequencyData=null,lastAudioHit=0,energyFloor=0,energyPeak=0,running=false,paused=false,raf=0,lastFrame=0,lastSpawn=0,tiles=[],score=0,combo=0,hits=0,misses=0,beat=0,spawnEvery=500,travelMs=1450,spawnTimer=0;
 let currentVibe='cosmic',vibeLabel='Ambiance cosmique',vibeHint='Palette néon par défaut';
-let waitingForPlayback=false,audioCtx=null,lastScheduledBeat=-1,gameStartMediaTime=0,beatOffset=0,tapTimes=[],soundEnabled=true;
+let waitingForPlayback=false,audioCtx=null,lastScheduledBeat=-1,gameStartMediaTime=0,beatOffset=0,tapTimes=[],soundEnabled=false;
 let audioChart=[],audioChartCursor=0,audioChartReady=false,audioChartTravel=1.5;
 function getMediaTime(){try{if(localAudioMode)return Math.max(0,Number($('localAudio').currentTime)||0);return ytReady&&yt?Math.max(0,Number(yt.getCurrentTime())||0):0}catch(error){return 0}}
 $('audioFile').addEventListener('change',async()=>{
@@ -275,19 +275,24 @@ $('audioFile').addEventListener('change',async()=>{
    }
   }
   candidates.sort((a,b)=>a.time-b.time||b.flux-a.flux);
-  const selected=[];
-  for(let i=0;i<candidates.length;i++){
-   const candidate=candidates[i],near=selected.filter(x=>Math.abs(x.time-candidate.time)<.085);
-   if(near.length){if(near.length===1&&near[0].band!==candidate.band&&candidate.flux>near[0].flux*.76)near.push(candidate);continue}
-   if(selected.length&&candidate.time-selected[selected.length-1].time<.105)continue;
-   selected.push(candidate);
+  const groups=[];
+  for(const candidate of candidates){
+   const last=groups[groups.length-1];
+   if(last&&candidate.time-last.time<.085){
+    if(!last.items.some(item=>item.band===candidate.band))last.items.push(candidate);
+   }else groups.push({time:candidate.time,items:[candidate]});
+  }
+  const selectedGroups=[];
+  for(const group of groups){
+   if(selectedGroups.length&&group.time-selectedGroups[selectedGroups.length-1].time<.105)continue;
+   group.items.sort((a,b)=>b.flux-a.flux);selectedGroups.push(group);
   }
   audioChart=[];
-  for(const event of selected){
-   const group=selected.filter(x=>Math.abs(x.time-event.time)<.085);
-   const lanes=group.slice(0,2).map(x=>x.band===0?0:x.band===1?1:3);
-   if(!lanes.length)lanes.push(event.band===0?0:event.band===1?1:3);
-   lanes.forEach((lane,index)=>audioChart.push({time:event.time,lane,accent:index>0}));
+  for(const group of selectedGroups){
+   group.items.slice(0,2).forEach((event,index)=>{
+    const lane=event.band===0?0:event.band===1?1:3;
+    audioChart.push({time:group.time,lane,accent:index>0});
+   });
   }
   audioChart.sort((a,b)=>a.time-b.time);
   audioChartCursor=0;audioChartReady=true;
@@ -500,7 +505,7 @@ function resetStats(){score=0;combo=0;hits=0;misses=0;beat=0;refreshStats();$('f
 function startGame(){
  if(!videoId||(!localAudioMode&&!ytReady)){status('Choisis un morceau ou importe un fichier audio.');return}
  if(localAudioMode&&!audioChartReady){status('Attends la fin de l’analyse audio avant de lancer la partie.');return}
- clearTiles();resetStats();running=false;paused=false;waitingForPlayback=true;lastScheduledBeat=-1;audioChartCursor=0;
+ clearTiles();resetStats();running=false;paused=false;waitingForPlayback=true;lastScheduledBeat=-1;audioChartCursor=0;if(localAudioMode)audioChartTravel=(60000/Math.max(60,Math.min(220,Number($('bpm').value)||120))*3)/1000;
  spawnEvery=60000/Math.max(60,Math.min(220,Number($('bpm').value)||120));travelMs=spawnEvery*3;
  $('overlay').style.display='none';$('gameState').textContent='SYNCHRONISATION';$('feedback').textContent='Accroche-toi, le morceau démarre…';$('startBtn').disabled=true;$('pauseBtn').disabled=false;$('pauseBtn').textContent='Ⅱ PAUSE';$('stopBtn').disabled=false;$('restartBtn').disabled=false;
  try{if(localAudioMode){if(!setupAudioAnalysis()){waitingForPlayback=false;return}const audio=$('localAudio');audio.currentTime=0;const promise=audio.play();if(promise&&promise.then)promise.then(()=>beginSyncedGame()).catch(()=>{waitingForPlayback=false;status('Appuie à nouveau sur LANCER pour autoriser la lecture audio.')});}else{if(!audioCtx)audioCtx=new (window.AudioContext||window.webkitAudioContext)();if(audioCtx.state==='suspended')audioCtx.resume();yt.loadVideoById({videoId, startSeconds:0});}}catch(e){waitingForPlayback=false;status('Impossible de lancer le morceau : '+e.message)}
