@@ -687,7 +687,7 @@ function loop(now){
   const mediaNow=getMediaTime(),progress=Math.min(1.8,Math.max(0,(mediaNow-t.spawnMediaTime)/Math.max(.001,t.travelSeconds)));
   if(t.pausedHold){t.y=lineY-t.height;t.el.style.top=t.y+'px';remain.push(t);continue;}
   if(t.holding){
-   t.y=hitY-t.height;t.el.style.top=t.y+'px';
+   t.y=lineY-t.height;t.el.style.top=t.y+'px';
    const left=Math.max(0,t.holdEndMediaTime-mediaNow),ratio=left/Math.max(.001,t.holdDuration);
    t.el.style.setProperty('--hold-progress',(ratio*100)+'%');
    if(left<=0){t.el.remove();heldLanes.delete(t.lane);hits++;combo++;score+=220;refreshStats();$('feedback').textContent='HOLD PARFAIT · '+combo+' COMBO 🔥';continue}
