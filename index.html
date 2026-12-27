@@ -55,7 +55,11 @@ details{border-top:1px solid #ffffff12;margin-top:14px;padding-top:12px}summary{
 .tile.holding{filter:brightness(1.35);box-shadow:0 0 30px #fff9,inset 0 0 18px #fff8}
 .tile.holding:before{content:"";position:absolute;inset:0;border-radius:inherit;background:linear-gradient(to top,#fff9 0 var(--hold-progress,100%),transparent var(--hold-progress,100%) 100%);pointer-events:none}
 .tile.chord-tile{border:2px solid #fff;box-shadow:0 0 28px #fff9,0 0 16px var(--v1),inset 0 0 12px #ffffff66}
-.tile.chord-tile:not(.hold-tile):after{content:"+";position:absolute;inset:0;display:grid;place-items:center;font-size:22px;font-weight:1000;color:#fff;text-shadow:0 0 10px #fff}.tile.role-bass{border-bottom:4px solid #fff8;filter:saturate(1.12)}\n.tile.role-impact{border-style:dashed;box-shadow:0 0 20px #fff8,inset 0 0 12px #fff5}\n.tile.role-melody{border-radius:18px;box-shadow:0 0 24px color-mix(in srgb,var(--v2),transparent 22%),inset 0 1px #ffffffbd}\n.tile.role-texture{border-style:double;border-width:3px;opacity:.88}\n.tile.perfect{background:linear-gradient(135deg,#fff1a8,#ff83d0);box-shadow:0 0 25px #ff9bd9aa}
+.tile.chord-tile:not(.hold-tile):after{content:"+";position:absolute;inset:0;display:grid;place-items:center;font-size:22px;font-weight:1000;color:#fff;text-shadow:0 0 10px #fff}.tile.role-bass{border-bottom:4px solid #fff8;filter:saturate(1.12)}
+.tile.role-impact{border-style:dashed;box-shadow:0 0 20px #fff8,inset 0 0 12px #fff5}
+.tile.role-melody{border-radius:18px;box-shadow:0 0 24px color-mix(in srgb,var(--v2),transparent 22%),inset 0 1px #ffffffbd}
+.tile.role-texture{border-style:double;border-width:3px;opacity:.88}
+.tile.perfect{background:linear-gradient(135deg,#fff1a8,#ff83d0);box-shadow:0 0 25px #ff9bd9aa}
 .hitgrid{position:absolute;inset:0;display:grid;grid-template-columns:repeat(4,1fr);z-index:3}.hitgrid button{border:0;border-right:1px solid transparent;border-radius:0;background:transparent;padding:0;outline:none}.hitgrid button:active{background:#64e8ff12}.keyhint{position:absolute;bottom:17px;left:0;right:0;display:grid;grid-template-columns:repeat(4,1fr);text-align:center;color:#727b9b;font-size:10px;font-weight:900;pointer-events:none;z-index:2}
 .overlay{position:absolute;inset:0;z-index:4;display:grid;place-items:center;text-align:center;padding:20px;background:#080914c9;backdrop-filter:blur(7px)}.overlay-box{max-width:290px}.overlay-icon{font-size:31px;margin-bottom:8px}.overlay h2{font-size:21px;margin:0 0 7px}.overlay p{font-size:11px;line-height:1.55;color:#aab2cc;margin:0 0 14px}.feedback{height:27px;text-align:center;padding-top:7px;font-size:11px;color:var(--cyan);font-weight:900;letter-spacing:.7px}.game-note{font-size:9px;line-height:1.5;color:#8992ad;margin:8px 2px 0}
 .bottom{text-align:center;color:#68718e;font-size:9px;line-height:1.6;padding:14px 5px}
@@ -344,7 +348,7 @@ function buildAudioChart(){
   selected.push(group);
  }
  audioChart=[];
- for(const group of selected)group.items.slice(0,maxChord).forEach((event,index)=>const duration=Math.min(difficulty==='hard'?1.35:difficulty==='normal'?1.05:.75,event.duration||0);\n  const role=event.band===0?'bass':event.band===1?(duration<.18?'impact':'bass'):event.band===2?(duration<.16?'impact':'melody'):(duration<.18?'impact':'texture');\n  audioChart.push({time:group.time,lane:event.band,accent:index>0,duration,role}));
+ for(const group of selected)group.items.slice(0,maxChord).forEach((event,index)=>{\n  const duration=Math.min(difficulty==='hard'?1.35:difficulty==='normal'?1.05:.75,event.duration||0);\n  const role=event.band===0?'bass':event.band===1?(duration<.18?'impact':'bass'):event.band===2?(duration<.16?'impact':'melody'):(duration<.18?'impact':'texture');\n  audioChart.push({time:group.time,lane:event.band,accent:index>0,duration,role});\n });
  audioChart.sort((a,b)=>a.time-b.time||a.lane-b.lane);
  // Évite qu'une longue note bloque une nouvelle note qui arrive sur la même voie.
  for(let lane=0;lane<4;lane++){
