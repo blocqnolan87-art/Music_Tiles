@@ -220,7 +220,7 @@ function pauseGame(){
  if(waitingForPlayback){endGame('Partie annulée');return}
  if(!running)return;
  if(!paused){paused=true;yt.pauseVideo();cancelAnimationFrame(raf);$('pauseBtn').textContent='▶ REPRENDRE';$('gameState').textContent='PAUSE';showOverlay('Ⅱ','Pause','Ta partie est en pause. Reprends quand tu es prêt.','REPRENDRE');}
- else{paused=false;lastFrame=performance.now();lastSpawn=lastFrame;$('overlay').style.display='none';$('pauseBtn').textContent='Ⅱ PAUSE';$('gameState').textContent='EN JEU';yt.playVideo();raf=requestAnimationFrame(loop)}
+ else{yt.playVideo();/* The PLAYING event resumes the animation loop only when YouTube confirms playback. */}
 }
 function endGame(reason){
  if(!running&&!paused&&!waitingForPlayback)return;running=false;paused=false;waitingForPlayback=false;cancelAnimationFrame(raf);if(ytReady)yt.pauseVideo();
