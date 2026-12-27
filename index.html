@@ -229,7 +229,7 @@ const KEY='musicTilesYouTubeKeyV1',BEST='musicTilesBestV2',BPM_KEY='musicTilesBp
 let yt=null,ytReady=false,videoId='',videoTitle='',videoThumb='',localAudioMode=false,localAudioUrl='',audioSourceNode=null,analyser=null,frequencyData=null,lastAudioHit=0,energyFloor=0,energyPeak=0,running=false,paused=false,raf=0,lastFrame=0,lastSpawn=0,tiles=[],score=0,combo=0,hits=0,misses=0,beat=0,spawnEvery=500,travelMs=1450,spawnTimer=0;
 let currentVibe='cosmic',vibeLabel='Ambiance cosmique',vibeHint='Palette néon par défaut';
 let waitingForPlayback=false,audioCtx=null,lastScheduledBeat=-1,gameStartMediaTime=0,beatOffset=0,tapTimes=[],soundEnabled=false;
-let audioChart=[],audioChartGroups=[],audioChartCursor=0,audioChartReady=false,audioChartTravel=1.5,audioAnalysisToken=0,heldLanes=new Set();
+let audioChart=[],audioChartGroups=[],audioChartCursor=0,audioChartReady=false,audioChartTravel=1.5,audioAnalysisToken=0,heldLanes=new Set(),gameRunToken=0;
 function getMediaTime(){try{if(localAudioMode)return Math.max(0,Number($('localAudio').currentTime)||0);return ytReady&&yt?Math.max(0,Number(yt.getCurrentTime())||0):0}catch(error){return 0}}
 $('audioFile').addEventListener('change',async()=>{
  const file=$('audioFile').files?.[0];if(!file)return;
@@ -307,14 +307,18 @@ $('audioFile').addEventListener('change',async()=>{
   audioChartGroups=groups.map(group=>({time:group.time,items:group.items.sort((a,b)=>b.flux-a.flux)}));
   for(const group of audioChartGroups)for(const event of group.items){
    const rows=fluxes[event.band],index=rows.findIndex(row=>row.time>=event.time);
-   const peak=rows[Math.max(0,index)]?.level||0,threshold=Math.max(peak*.48,.00018);
-   let end=event.time+.22,quietFrames=0;
-   for(let j=Math.max(0,index+2);j<rows.length&&rows[j].time<event.time+1.65;j++){
+   const peak=rows[Math.max(0,index)]?.level||0;
+   const history=rows.slice(Math.max(0,index-24),Math.max(0,index-2)).map(row=>row.level).sort((a,b)=>a-b);
+   const baseline=history.length?history[Math.floor(history.length*.5)]:0;
+   const threshold=Math.max(baseline+(peak-baseline)*.32,peak*.20,.00012);
+   let end=event.time,quietFrames=0;
+   for(let j=Math.max(0,index+1);j<rows.length&&rows[j].time<event.time+1.65;j++){
     if(rows[j].level<threshold)quietFrames++;else quietFrames=0;
-    if(quietFrames>=3){end=rows[j-2].time;break}
+    if(quietFrames>=5){end=rows[Math.max(index,j-4)].time;break}
     end=rows[j].time;
    }
-   event.duration=Math.max(0,Math.min(1.45,end-event.time));
+   const measured=end-event.time;
+   event.duration=measured>=.32?Math.min(1.45,measured):0;
   }
   buildAudioChart();
   const detectedBpm=estimateChartTempo(audioChartGroups);
@@ -569,7 +573,7 @@ function selectVideo(id,title,thumb){
 window.onYouTubeIframeAPIReady=()=>{
  yt=new YT.Player('player',{width:'100%',height:'100%',videoId:'',playerVars:{playsinline:1,rel:0,controls:1,fs:0,iv_load_policy:3,modestbranding:1},events:{
  onReady:()=>{ytReady=true;if(videoId){yt.cueVideoById(videoId);$('startBtn').disabled=false}status(videoId?'Morceau prêt. Appuie sur LANCER LA PARTIE.':'Lecteur prêt. Recherche un morceau YouTube.')},
- onStateChange:e=>{if(localAudioMode)return;if(e.data===YT.PlayerState.PLAYING){if(waitingForPlayback){waitingForPlayback=false;beginSyncedGame()}else if(running&&paused){paused=false;$('overlay').style.display='none';$('pauseBtn').textContent='Ⅱ PAUSE';$('gameState').textContent='EN JEU';lastFrame=performance.now();raf=requestAnimationFrame(loop)}}else if((e.data===YT.PlayerState.PAUSED||e.data===YT.PlayerState.BUFFERING)&&running&&!paused){paused=true;cancelAnimationFrame(raf);$('pauseBtn').textContent='▶ REPRENDRE';$('gameState').textContent='PAUSE';showOverlay('Ⅱ','Lecture en pause','La partie reprendra avec la musique.')}if(e.data===YT.PlayerState.ENDED&&(running||waitingForPlayback))endGame('Morceau terminé');},
+ onStateChange:e=>{if(localAudioMode)return;if(e.data===YT.PlayerState.PLAYING){if(waitingForPlayback){beginSyncedGame(gameRunToken)}else if(running&&paused){paused=false;$('overlay').style.display='none';$('pauseBtn').textContent='Ⅱ PAUSE';$('gameState').textContent='EN JEU';lastFrame=performance.now();raf=requestAnimationFrame(loop)}}else if((e.data===YT.PlayerState.PAUSED||e.data===YT.PlayerState.BUFFERING)&&running&&!paused){paused=true;cancelAnimationFrame(raf);$('pauseBtn').textContent='▶ REPRENDRE';$('gameState').textContent='PAUSE';showOverlay('Ⅱ','Lecture en pause','La partie reprendra avec la musique.')}if(e.data===YT.PlayerState.ENDED&&(running||waitingForPlayback))endGame('Morceau terminé');},
  onError:e=>{status('YouTube ne permet pas de lire cette vidéo ici. Choisis une autre vidéo.');if(running||waitingForPlayback)endGame('Vidéo indisponible');}
  }});
 };
@@ -583,7 +587,7 @@ function refreshStats(){
  const total=hits+misses;$('accuracy').textContent=total?Math.round(hits/total*100)+'%':'100%';
  const best=Number(storageGet(BEST)||storageGet('musicTilesBestV1')||0);$('best').textContent=Math.max(best,score).toLocaleString('fr-FR');
 }
-function clearTiles(){for(const t of tiles)t.el.remove();tiles=[];heldLanes.clear()}
+function clearTiles(){for(const t of tiles){if(t.el&&t.el.isConnected)t.el.remove()}$('tiles').replaceChildren();tiles=[];heldLanes.clear()}
 function resetStats(){score=0;combo=0;hits=0;misses=0;beat=0;refreshStats();$('feedback').textContent='Bonne chance !'}
 function restoreReadyState(message){
  waitingForPlayback=false;running=false;paused=false;cancelAnimationFrame(raf);
@@ -595,24 +599,29 @@ function restoreReadyState(message){
 function startGame(){
  if(!videoId||(!localAudioMode&&!ytReady)){status('Choisis un morceau ou importe un fichier audio.');return}
  if(localAudioMode&&!audioChartReady){status('Attends la fin de l’analyse audio avant de lancer la partie.');return}
- clearTiles();resetStats();running=false;paused=false;waitingForPlayback=true;lastScheduledBeat=-1;if(localAudioMode)buildAudioChart();audioChartCursor=0;if(localAudioMode)audioChartTravel=(60000/Math.max(60,Math.min(220,Number($('bpm').value)||120))*3)/1000;
+ const runToken=++gameRunToken;
+ cancelAnimationFrame(raf);
+ if(localAudioMode)$('localAudio').pause();else if(ytReady&&yt)yt.pauseVideo();
+ clearTiles();resetStats();running=false;paused=false;waitingForPlayback=true;lastScheduledBeat=-1;lastSongSection=-1;
+ if(localAudioMode)buildAudioChart();
+ audioChartCursor=0;
  spawnEvery=60000/Math.max(60,Math.min(220,Number($('bpm').value)||120));travelMs=spawnEvery*3;
+ if(localAudioMode)audioChartTravel=spawnEvery*3/1000;
  $('overlay').style.display='none';$('gameState').textContent='SYNCHRONISATION';$('feedback').textContent='Accroche-toi, le morceau démarre…';$('startBtn').disabled=true;$('pauseBtn').disabled=false;$('pauseBtn').textContent='Ⅱ PAUSE';$('stopBtn').disabled=false;$('restartBtn').disabled=false;
  try{
   if(localAudioMode){
    if(!setupAudioAnalysis()){restoreReadyState('Analyse audio indisponible. Vérifie Safari et réessaie.');return}
    const audio=$('localAudio');audio.currentTime=0;
-   audio.play().then(()=>beginSyncedGame()).catch(error=>restoreReadyState('Lecture audio refusée : '+(error&&error.message?error.message:'appuie sur réessayer pour autoriser la lecture.')));
+   audio.play().then(()=>{if(runToken===gameRunToken)beginSyncedGame(runToken)}).catch(error=>{if(runToken===gameRunToken)restoreReadyState('Lecture audio refusée : '+(error&&error.message?error.message:'appuie sur réessayer pour autoriser la lecture audio.'))});
   }else{
    if(!audioCtx)audioCtx=new (window.AudioContext||window.webkitAudioContext)();
    if(audioCtx.state==='suspended')audioCtx.resume();
    yt.loadVideoById({videoId, startSeconds:0});
   }
  }catch(e){restoreReadyState('Impossible de lancer le morceau : '+e.message)}
- cancelAnimationFrame(raf);
 }
-function beginSyncedGame(){
- if(!waitingForPlayback&&running)return;
+function beginSyncedGame(runToken=gameRunToken){
+ if(runToken!==gameRunToken||!waitingForPlayback)return;
  waitingForPlayback=false;running=true;paused=false;gameStartMediaTime=getMediaTime();beatOffset=gameStartMediaTime;lastScheduledBeat=-1;
  lastFrame=performance.now();lastSpawn=lastFrame;raf=requestAnimationFrame(loop);$('gameState').textContent='EN JEU';$('feedback').textContent='Le rythme est lancé — joue !';
 }
@@ -628,7 +637,7 @@ function pauseGame(){
  else{yt.playVideo();/* The PLAYING event resumes the animation loop only when YouTube confirms playback. */}
 }
 function endGame(reason){
- if(!running&&!paused&&!waitingForPlayback)return;running=false;paused=false;waitingForPlayback=false;cancelAnimationFrame(raf);if(localAudioMode)$('localAudio').pause();else if(ytReady)yt.pauseVideo();
+ if(!running&&!paused&&!waitingForPlayback)return;gameRunToken++;running=false;paused=false;waitingForPlayback=false;cancelAnimationFrame(raf);if(localAudioMode)$('localAudio').pause();else if(ytReady)yt.pauseVideo();
  const best=Number(storageGet(BEST)||storageGet('musicTilesBestV1')||0);if(score>best)storageSet(BEST,score);
  refreshStats();$('gameState').textContent='TERMINÉ';$('startBtn').disabled=false;$('pauseBtn').disabled=true;$('stopBtn').disabled=true;$('pauseBtn').textContent='Ⅱ PAUSE';
  showOverlay('🏁','Bien joué !',reason+' · Score : '+score.toLocaleString('fr-FR')+' · Précision : '+$('accuracy').textContent,'REJOUER');
@@ -651,12 +660,13 @@ function spawn(beatNumber=beat,spawnTime=getMediaTime(),forcedLane=null,holdDura
  const addTile=(column,extra=false,duration=0,isAccent=false,role='')=>{
   const el=document.createElement('div');el.className='tile'+(extra?' good':'')+(duration>.20?' hold-tile':'')+(isAccent?' chord-tile':'')+(role?' role-'+role:'');
   if(role){const names={bass:'BASSE',impact:'IMPACT',melody:'MÉLODIE',texture:'TEXTURE'};el.title=names[role]||role;el.dataset.role=role;el.setAttribute('aria-label',names[role]||role);}
-  const stageH=$('stage').clientHeight,hitY=stageH-69-61,travelSeconds=spawnEvery*3/1000;
-  const height=duration>.20?Math.max(82,Math.min(230,(hitY+64)/travelSeconds*duration)):64;
+  const stageH=$('stage').clientHeight,lineY=stageH-69;
+  const travelSeconds=localAudioMode?audioChartTravel:spawnEvery*3/1000;
+  const height=duration>.20?Math.max(82,Math.min(230,(lineY/travelSeconds)*duration)):64;
   el.style.left='calc('+((column*25)+2)+'% )';el.style.height=height+'px';
   if(duration>.20)el.innerHTML='<span class="hold-label">MAINTIENS</span>';
   $('tiles').append(el);
-  tiles.push({el,lane:column,y:-height,height,targetY:hitY,created:performance.now(),spawnMediaTime:spawnTime,holdDuration:duration,holding:false,holdEndMediaTime:0});
+  tiles.push({el,lane:column,y:-height,height,targetY:lineY-height,travelSeconds,created:performance.now(),spawnMediaTime:spawnTime,holdDuration:duration,holding:false,holdEndMediaTime:0});
  };
  addTile(lane,false,holdDuration,accent,noteRole);
  const doubleBeat=(currentVibe==='electro'||currentVibe==='rock')?3:4;
@@ -670,12 +680,12 @@ function loop(now){
  // Le temps média YouTube pilote le spawn et la position : pause/buffering figent les tuiles.
  const mediaNow=getMediaTime();const beatIndex=Math.floor((mediaNow-beatOffset)*1000/spawnEvery);
  if(localAudioMode){detectAudioBeat();const section=getSongSection(mediaNow);if(section.index!==lastSongSection){lastSongSection=section.index;$('vibeHint').textContent='ANALYSE AUDIO RÉELLE · '+section.name;}}else if(beatIndex>lastScheduledBeat&&mediaNow>=beatOffset){while(lastScheduledBeat<beatIndex){lastScheduledBeat++;spawn(lastScheduledBeat,beatOffset+lastScheduledBeat*spawnEvery/1000);}const section=getSongSection(mediaNow);if(section.index!==lastSongSection){lastSongSection=section.index;$('vibeHint').textContent='Bande-son originale · '+section.name+' · intensité '+Math.round(section.energy*100)+'%';}playBackingBeat(beatIndex,mediaNow);}
- const h=$('stage').clientHeight,hitY=h-69-61;
+ const h=$('stage').clientHeight,lineY=h-69;
  const remain=[];
  for(const t of tiles){
   // Progression synchronisée sur le média : équivalent à getMediaTime()-t.spawnMediaTime.
-  const mediaNow=getMediaTime(),progress=Math.min(1.8,Math.max(0,(mediaNow-t.spawnMediaTime)/(spawnEvery*3/1000)));
-  if(t.pausedHold){t.y=hitY-t.height;t.el.style.top=t.y+'px';remain.push(t);continue;}
+  const mediaNow=getMediaTime(),progress=Math.min(1.8,Math.max(0,(mediaNow-t.spawnMediaTime)/Math.max(.001,t.travelSeconds)));
+  if(t.pausedHold){t.y=lineY-t.height;t.el.style.top=t.y+'px';remain.push(t);continue;}
   if(t.holding){
    t.y=hitY-t.height;t.el.style.top=t.y+'px';
    const left=Math.max(0,t.holdEndMediaTime-mediaNow),ratio=left/Math.max(.001,t.holdDuration);
@@ -683,8 +693,8 @@ function loop(now){
    if(left<=0){t.el.remove();heldLanes.delete(t.lane);hits++;combo++;score+=220;refreshStats();$('feedback').textContent='HOLD PARFAIT · '+combo+' COMBO 🔥';continue}
    remain.push(t);continue;
   }
-  t.y=-t.height+(hitY+t.height)*progress;t.el.style.top=t.y+'px';
-  const expired=t.y+t.height>hitY+88;
+  t.y=-t.height+lineY*progress;t.el.style.top=t.y+'px';
+  const expired=t.y+t.height>lineY+88;
   if(expired){t.el.remove();combo=0;misses++;refreshStats();$('feedback').textContent='RATÉ · Partie terminée';tiles=remain;endGame('Tu as raté une tuile');return}
   remain.push(t)
  }
@@ -703,11 +713,16 @@ function playTileTone(lane,quality){
 }
 function hit(lane){
  if(!running||paused)return;
- const stageH=$('stage').clientHeight,hitY=stageH-69-61;
- const possible=tiles.filter(t=>t.lane===lane).sort((a,b)=>Math.abs(a.y+a.height-hitY)-Math.abs(b.y+b.height-hitY));
+ const stageH=$('stage').clientHeight,lineY=stageH-69,mediaNow=getMediaTime();
+ for(const tile of tiles){
+  if(tile.holding||tile.pausedHold)continue;
+  const progress=Math.min(1.8,Math.max(0,(mediaNow-tile.spawnMediaTime)/Math.max(.001,tile.travelSeconds)));
+  tile.y=-tile.height+lineY*progress;tile.el.style.top=tile.y+'px';
+ }
+ const possible=tiles.filter(t=>t.lane===lane).sort((a,b)=>Math.abs(a.y+a.height-lineY)-Math.abs(b.y+b.height-lineY));
  const t=possible[0];if(!t){combo=0;misses++;refreshStats();endGame('Mauvaise touche');return}
  const mode=$('difficulty').value,windowSize=mode==='easy'?88:mode==='hard'?52:76;
- const delta=Math.abs(t.y+t.height-hitY);if(delta>windowSize){combo=0;misses++;refreshStats();endGame('Tu as raté le timing');return}
+ const delta=Math.abs(t.y+t.height-lineY);if(delta>windowSize){combo=0;misses++;refreshStats();endGame('Tu as raté le timing');return}
  if(t.pausedHold){t.pausedHold=false;t.holding=true;t.holdEndMediaTime=getMediaTime()+Math.max(.08,t.holdRemaining||t.holdDuration);t.el.classList.add('holding');heldLanes.add(lane);$('feedback').textContent='MAINTIENS…';return}
  if(t.holdDuration>.20){if(t.holding)return;t.holding=true;t.holdEndMediaTime=getMediaTime()+t.holdDuration;t.el.classList.add('holding');t.el.style.setProperty('--hold-progress','100%');heldLanes.add(lane);$('feedback').textContent='MAINTIENS…';return}
  const quality=delta<(mode==='hard'?18:25)?'PERFECT':delta<(mode==='hard'?34:48)?'SUPER':'GOOD';t.el.classList.add(quality.toLowerCase());t.el.remove();tiles=tiles.filter(x=>x!==t);hits++;combo++;score+=quality==='PERFECT'?150:quality==='SUPER'?110:80;if(!localAudioMode)playTileTone(lane,quality);refreshStats();$('feedback').textContent=quality+' · '+combo+' COMBO'+(combo%10===0?' 🔥':'');
