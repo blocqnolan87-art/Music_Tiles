@@ -199,7 +199,7 @@ summary{font-size:12px}
 </div>
 <div class="feedback" id="feedback">En attente de ton morceau…</div>
 <div class="game-controls"><button class="btn secondary" id="restartBtn" disabled>↻ RECOMMENCER</button><button class="btn ghost" id="stopBtn" disabled>■ ARRÊTER</button></div>
-<p class="game-note">iPhone : touche les quatre colonnes. Clavier : D · F · J · K. Les deux voies de gauche déclenchent des notes graves (basse), les deux de droite des notes aiguës. Une tuile ratée ou une mauvaise touche arrête immédiatement la musique et la partie. Les sons de touche sont synthétisés par le jeu ; YouTube ne fournit pas les pistes audio séparées.</p>
+<p class="game-note">iPhone : touche les quatre colonnes. Clavier : D · F · J · K. Les deux voies de gauche déclenchent des notes graves (basse), les deux de droite des notes aiguës. Une tuile ratée ou une mauvaise touche arrête immédiatement la musique et la partie. Chaque morceau reçoit un arrangement original généré par le jeu (basse, accords, mélodie et percussions), synchronisé au tempo choisi. Il est unique selon le morceau, mais ne reproduit pas les pistes originales : YouTube ne fournit pas les pistes audio séparées.</p>
 </section>
 <footer class="bottom">MUSIC TILES · Fait pour jouer · Les vidéos restent hébergées et diffusées par YouTube.<br>Certains contenus peuvent refuser la lecture intégrée selon les restrictions de leur propriétaire.</footer>
 </main>
@@ -347,7 +347,7 @@ async function refineVibeFromYouTube(id,title){
   const response=await fetch(u.toString());if(!response.ok)return;
   const data=await response.json();const snippet=data.items?.[0]?.snippet;if(!snippet)return;
   const metadata=[title,snippet.title,snippet.channelTitle,(snippet.tags||[]).join(' '),(snippet.description||'').slice(0,900)].join(' ');
-  if(videoId===id)applyVibe(detectVibe(metadata));
+  if(videoId===id){applyVibe(detectVibe(metadata));songArrangement=makeArrangement(title,id,currentVibe);$('vibeHint').textContent='Bande-son originale · arrangement unique';}
  }catch(error){/* Keep the first title-based theme if metadata is unavailable. */}
 }
 function selectVideo(id,title,thumb){
