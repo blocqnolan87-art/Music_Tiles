@@ -339,6 +339,11 @@ function buildAudioChart(){
  audioChart=[];
  for(const group of selected)group.items.slice(0,maxChord).forEach((event,index)=>audioChart.push({time:group.time,lane:event.band,accent:index>0,duration:Math.min(difficulty==='hard'?1.35:difficulty==='normal'?1.05:.75,event.duration||0)}));
  audioChart.sort((a,b)=>a.time-b.time||a.lane-b.lane);
+ // Évite qu'une longue note bloque une nouvelle note qui arrive sur la même voie.
+ for(let lane=0;lane<4;lane++){
+  const laneEvents=audioChart.filter(event=>event.lane===lane);
+  for(let i=0;i<laneEvents.length-1;i++)laneEvents[i].duration=Math.min(laneEvents[i].duration,Math.max(0,laneEvents[i+1].time-laneEvents[i].time-.12));
+ }
 }
 function detectAudioBeat(){
  if(!localAudioMode||!audioChartReady)return;
