@@ -163,10 +163,15 @@ function endGame(reason){
 }
 function spawn(){
  const mode=$('difficulty').value;let lane=Math.floor(Math.random()*4);
- if(mode==='hard'&&beat%5===4){lane=(beat*3)%4}
- const el=document.createElement('div');el.className='tile';el.style.left='calc('+((lane*25)+2)+'% )';$('tiles').append(el);
- const stageH=$('stage').clientHeight;const hitY=stageH-69-61;
- tiles.push({el,lane,y:-64,targetY:hitY,created:performance.now()});beat++;
+ if(mode==='hard')lane=(beat*3+Math.floor(beat/3))%4;
+ const addTile=(column,extra=false)=>{
+  const el=document.createElement('div');el.className='tile'+(extra?' good':'');el.style.left='calc('+((column*25)+2)+'% )';$('tiles').append(el);
+  const stageH=$('stage').clientHeight;const hitY=stageH-69-61;
+  tiles.push({el,lane:column,y:-64,targetY:hitY,created:performance.now()});
+ };
+ addTile(lane);
+ if(mode==='hard'&&beat%4===3){let second=(lane+2)%4;addTile(second,true)}
+ beat++;
 }
 function loop(now){
  if(!running||paused)return;
@@ -183,8 +188,9 @@ function hit(lane){
  const stageH=$('stage').clientHeight,hitY=stageH-69-61;
  const possible=tiles.filter(t=>t.lane===lane).sort((a,b)=>Math.abs(a.y-hitY)-Math.abs(b.y-hitY));
  const t=possible[0];if(!t){combo=0;misses++;refreshStats();$('feedback').textContent='Trop tôt ou trop tard';return}
- const delta=Math.abs(t.y-hitY);if(delta>76){combo=0;misses++;refreshStats();$('feedback').textContent='Hors tempo';return}
- const quality=delta<25?'PERFECT':delta<48?'SUPER':'GOOD';t.el.classList.add(quality.toLowerCase());t.el.remove();tiles=tiles.filter(x=>x!==t);hits++;combo++;score+=quality==='PERFECT'?150:quality==='SUPER'?110:80;refreshStats();$('feedback').textContent=quality+' · '+combo+' COMBO'+(combo%10===0?' 🔥':'');
+ const mode=$('difficulty').value,windowSize=mode==='easy'?88:mode==='hard'?52:76;
+ const delta=Math.abs(t.y-hitY);if(delta>windowSize){combo=0;misses++;refreshStats();$('feedback').textContent='Hors tempo';return}
+ const quality=delta<(mode==='hard'?18:25)?'PERFECT':delta<(mode==='hard'?34:48)?'SUPER':'GOOD';t.el.classList.add(quality.toLowerCase());t.el.remove();tiles=tiles.filter(x=>x!==t);hits++;combo++;score+=quality==='PERFECT'?150:quality==='SUPER'?110:80;refreshStats();$('feedback').textContent=quality+' · '+combo+' COMBO'+(combo%10===0?' 🔥':'');
  const best=Number(localStorage.getItem(BEST)||localStorage.getItem('musicTilesBestV1')||0);if(score>best){localStorage.setItem(BEST,String(score));$('best').textContent=score.toLocaleString('fr-FR')}
 }
 document.querySelectorAll('#hitgrid button').forEach(b=>{b.addEventListener('pointerdown',e=>{e.preventDefault();hit(Number(b.dataset.lane))})});
