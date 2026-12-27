@@ -303,15 +303,19 @@ $('audioFile').addEventListener('change',async()=>{
   for(const group of audioChartGroups)for(const event of group.items){
    const rows=fluxes[event.band],index=rows.findIndex(row=>row.time>=event.time);
    const peak=rows[Math.max(0,index)]?.level||0,threshold=Math.max(peak*.48,.00018);
-   let end=event.time+.22;
-   for(let j=Math.max(0,index+2);j<rows.length&&rows[j].time<event.time+1.65;j++){if(rows[j].level<threshold){end=rows[j].time;break}end=rows[j].time;}
+   let end=event.time+.22,quietFrames=0;
+   for(let j=Math.max(0,index+2);j<rows.length&&rows[j].time<event.time+1.65;j++){
+    if(rows[j].level<threshold)quietFrames++;else quietFrames=0;
+    if(quietFrames>=3){end=rows[j-2].time;break}
+    end=rows[j].time;
+   }
    event.duration=Math.max(0,Math.min(1.45,end-event.time));
   }
   buildAudioChart();
   audioChartCursor=0;audioChartReady=true;
   const bpm=Math.max(60,Math.min(220,Number($('bpm').value)||120));audioChartTravel=(60000/bpm*3)/1000;
   const minutes=Math.floor(decoded.duration/60),seconds=Math.round(decoded.duration%60).toString().padStart(2,'0');
-  $('audioStatus').textContent='Partition prête · '+audioChart.length+' notes · '+minutes+':'+seconds+' · basses, percussions, médiums et aigus analysés. '+(maxChord===1?'Mode Détente : une note à la fois.':'Les accents simultanés peuvent créer des doubles notes.');
+  $('audioStatus').textContent='Partition prête · '+audioChart.length+' notes · '+minutes+':'+seconds+' · basses, percussions, médiums et aigus analysés. '+(maxChord===1?'Mode Détente : une note à la fois.':'Les accents simultanés peuvent créer des accords.');
   $('startBtn').disabled=false;$('restartBtn').disabled=false;
   status('Morceau analysé : '+audioChart.length+' notes synchronisées sont prêtes.');
  }catch(error){
@@ -329,7 +333,7 @@ function setupAudioAnalysis(){
  }catch(error){$('audioStatus').textContent='Analyse audio indisponible sur ce navigateur. Essaie Safari à jour.';return false}
 }
 function buildAudioChart(){
- const difficulty=$('difficulty').value,minGap=difficulty==='easy'?.115:difficulty==='hard'?.068:.088,maxChord=difficulty==='easy'?1:2;
+ const difficulty=$('difficulty').value,minGap=difficulty==='easy'?.115:difficulty==='hard'?.068:.088,maxChord=difficulty==='easy'?1:difficulty==='hard'?3:2;
  const selected=[];
  for(const group of audioChartGroups){
   const previous=selected[selected.length-1];
