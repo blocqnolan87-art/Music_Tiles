@@ -51,7 +51,11 @@ jobs:
             'detectAudioBeat',
             'createMediaElementSource',
             'if(!localAudioMode)playTileTone',
-            'id="audioFile"'
+            'id="audioFile"',
+            'function restoreReadyState(message)',
+            "applyDetectedBpm",
+            "Lecture toujours en pause.",
+            "estimateChartTempo"
           ];
           for (const item of required) {
             if (!html.includes(item)) throw new Error('Missing safeguard: ' + item);
