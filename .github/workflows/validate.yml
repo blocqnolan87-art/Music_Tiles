@@ -47,7 +47,7 @@ jobs:
             "REPRENDRE',()=>pauseGame()",
             'AbortController',
             'setTimeout(()=>controller.abort(),12000)',
-            'prefers-reduced-motion:reduce','soundEnabled','musicTilesBpmV1','musicTilesDifficultyV1'
+            'prefers-reduced-motion:reduce','soundEnabled','musicTilesBpmV1','musicTilesDifficultyV1',\n            'detectAudioBeat',\n            'createMediaElementSource',\n            'if(!localAudioMode)playTileTone',\n            'id=\"audioFile\"'
           ];
           for (const item of required) {
             if (!html.includes(item)) throw new Error('Missing safeguard: ' + item);
