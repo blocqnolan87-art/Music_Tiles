@@ -647,3 +647,22 @@ test('generateChart ne laisse jamais une note longue dépasser la durée audio',
   assert.equal(fallback.durationSeconds, 180);
   assert.ok(fallback.notes.every((note) => Number.isFinite(note.time) && Number.isFinite(note.endTime)));
 });
+
+test('MusicClock conserve le temps interpolé si le callback YouTube PAUSED est périmé', () => {
+  let perfMs = 0;
+  let reportedMediaSec = 0;
+  const clock = new MusicClock({
+    nowFn: () => perfMs,
+    mediaTimeFn: () => reportedMediaSec,
+  });
+
+  clock.start(0);
+  perfMs = 720;
+  const beforePause = clock.getRawTime();
+  assert.ok(Math.abs(beforePause - 0.72) < 0.001);
+
+  clock.pause(reportedMediaSec); // YouTube transmet encore son ancien palier à 0s.
+  assert.ok(Math.abs(clock.getRawTime() - beforePause) < 0.001);
+  perfMs = 5000;
+  assert.ok(Math.abs(clock.getRawTime() - beforePause) < 0.001);
+});
