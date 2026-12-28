@@ -1,4 +1,5 @@
 import test from 'node:test';
+import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 
 import { MusicClock } from '../js/music-clock.js';
@@ -703,4 +704,14 @@ test('GameEngine.loadChart ignore les notes mal formées sans casser les notes v
   assert.equal(engine.chart[1].endTime, 4);
   assert.doesNotThrow(() => engine.loadChart(null, Number.NaN));
   assert.deepEqual(engine.chart, []);
+});
+
+
+test('Keyboard accessibility: each lane has a visible focus indicator, including forced-colors mode', () => {
+  const css = readFileSync(new URL('../styles.css', import.meta.url), 'utf8');
+  assert.match(css, /\.touch-lane:focus-visible\s*\{/);
+  assert.match(css, /outline:\s*3px solid var\(--lane-focus, var\(--accent\)\)/);
+  assert.match(css, /\.touch-lane:nth-child\(1\).*--lane-focus:\s*var\(--lane-1\)/s);
+  assert.match(css, /\.touch-lane:nth-child\(4\).*--lane-focus:\s*var\(--lane-4\)/s);
+  assert.match(css, /@media\s*\(forced-colors:\s*active\)[\s\S]*\.touch-lane:focus-visible[\s\S]*outline:\s*3px solid Highlight/);
 });
