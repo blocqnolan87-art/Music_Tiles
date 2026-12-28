@@ -28,3 +28,10 @@ La clé reste dans le stockage local du navigateur ; ne l'ajoute jamais au dép�
 
 - `index.html` : interface, recherche YouTube et logique du jeu.
 - `manifest.webmanifest` et `sw.js` : installation et cache hors ligne de l'application.
+
+
+## Analyse musicale et limites
+
+- Le mode fichier importé analyse le signal audio localement dans le navigateur : attaques par bandes de fréquences, durée d'énergie, estimation du tempo et génération de notes/maintiens. Le fichier n'est pas envoyé à un serveur.
+- Le lecteur YouTube intégré ne donne pas accès au flux audio brut à la page. Les BPM YouTube sont donc des indications basées sur les métadonnées ou le style, pas une analyse acoustique certifiée.
+- Les longues notes utilisent une tête, un corps et une fin : il faut appuyer à la tête, maintenir, puis relâcher au niveau de la fin.
