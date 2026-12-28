@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 
 import { MusicClock } from '../js/music-clock.js';
 import {
@@ -733,4 +734,24 @@ test('fitBeatGrid valide les bornes de tempo et les entrées mal formées', () =
   assert.equal(fitBeatGrid([0, 1.1, 2.2, 3.3, 4.4, 5.5, 6.6, 7.7]), null, 'tempo < 60 BPM refusé');
   assert.equal(fitBeatGrid([0, 0.5, 1, 1.5, 2, 2.5, 3, Number.NaN]), null);
   assert.equal(fitBeatGrid([0, 0.5, 1, 1.5, 2, 2.5, 3, 2.9]), null, 'taps non monotones refusés');
+});
+
+
+test('application imports exist and are included in the offline shell', async () => {
+  const appSource = await readFile(new URL('../js/app.js', import.meta.url), 'utf8');
+  const serviceWorker = await readFile(new URL('../sw.js', import.meta.url), 'utf8');
+  const imports = [...appSource.matchAll(/from\\s+['"](.\\/[^'"]+)['"]/g)].map((match) => match[1]);
+
+  assert.ok(imports.length > 0, 'the app should expose its local module imports');
+  for (const specifier of imports) {
+    const moduleUrl = new URL(specifier, new URL('../js/app.js', import.meta.url));
+    await assert.doesNotReject(
+      readFile(moduleUrl),
+      `missing application module: ${specifier}`,
+    );
+    if (specifier.endsWith('.js')) {
+      const cachePath = `./js/${specifier.slice(2)}`;
+      assert.ok(serviceWorker.includes(`'${cachePath}'`), `offline shell missing ${cachePath}`);
+    }
+  }
 });
