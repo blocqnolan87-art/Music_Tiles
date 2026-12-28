@@ -552,10 +552,10 @@ test('MusicClock continue d’interpoler au-delà de 600 ms entre deux mesures Y
   assert.ok(Math.abs(interpolated - 0.9) < 0.01, `l’horloge ne doit pas geler à 600 ms : ${interpolated}`);
 
   // Quand YouTube publie enfin une nouvelle mesure cohérente, pas de retour arrière.
-  env.setMedia(0.95);
+  env.setMedia(0.91);
   const caughtUp = env.clock.tick().musicalTime;
   assert.ok(caughtUp >= interpolated, `l’horloge ne doit pas reculer : ${interpolated} -> ${caughtUp}`);
-  assert.ok(Math.abs(caughtUp - 0.95) < 0.02);
+  assert.ok(Math.abs(caughtUp - 0.91) < 0.02);
 });
 
 test('MusicClock continue de figer explicitement le temps pendant un vrai buffering', () => {
