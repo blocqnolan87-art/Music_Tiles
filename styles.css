@@ -1994,3 +1994,101 @@ textarea:focus-visible,
     forced-color-adjust: auto;
   }
 }
+
+
+/* Pulse Rings — skin léger : anneaux CSS statiques, géométrie de jeu inchangée. */
+.tiles-layer[data-tile-skin="pulse-rings"] .tile {
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  overflow: visible;
+}
+.tiles-layer[data-tile-skin="pulse-rings"] .tile::before {
+  left: 50%;
+  right: auto;
+  top: 50%;
+  bottom: auto;
+  width: clamp(24px, 5.2vw, 42px);
+  height: clamp(24px, 5.2vw, 42px);
+  border: 2px solid var(--tile-lane);
+  border-radius: 50%;
+  background: rgba(12, 14, 24, .72);
+  box-shadow: 0 0 0 4px rgba(255,255,255,.035), 0 0 10px color-mix(in srgb, var(--tile-lane) 28%, transparent);
+  opacity: .95;
+  transform: translate(-50%, -50%);
+}
+.tiles-layer[data-tile-skin="pulse-rings"] .tile-tap::after,
+.tiles-layer[data-tile-skin="pulse-rings"] .tile-special::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: clamp(10px, 2.2vw, 18px);
+  height: clamp(10px, 2.2vw, 18px);
+  border: 1px solid rgba(255,255,255,.82);
+  border-radius: 50%;
+  background: transparent;
+  transform: translate(-50%, -50%);
+}
+.tiles-layer[data-tile-skin="pulse-rings"] .tile-special::before {
+  border-width: 3px;
+  box-shadow: inset 0 0 0 4px rgba(12,14,24,.72), inset 0 0 0 5px rgba(255,255,255,.8);
+}
+.tiles-layer[data-tile-skin="pulse-rings"] .tile-hold {
+  top: 0;
+  bottom: auto;
+  border: 1px solid color-mix(in srgb, var(--tile-lane) 62%, transparent);
+  border-radius: 999px;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--tile-lane) 13%, transparent), rgba(12,14,24,.42));
+  box-shadow: inset 0 0 0 1px rgba(255,255,255,.08);
+  overflow: hidden;
+}
+.tiles-layer[data-tile-skin="pulse-rings"] .tile-hold::before {
+  top: 7px;
+  bottom: auto;
+  width: 16px;
+  height: 16px;
+  border-width: 2px;
+  background: rgba(12,14,24,.88);
+  box-shadow: 0 0 0 3px rgba(255,255,255,.045);
+  transform: translateX(-50%);
+}
+.tiles-layer[data-tile-skin="pulse-rings"] .tile-hold .hold-track {
+  top: 25px;
+  bottom: 25px;
+  width: 3px;
+  border-radius: 999px;
+  background: rgba(255,255,255,.18);
+}
+.tiles-layer[data-tile-skin="pulse-rings"] .tile-hold .hold-fill {
+  border-radius: 999px;
+  background: var(--tile-lane);
+  box-shadow: 0 0 7px color-mix(in srgb, var(--tile-lane) 35%, transparent);
+}
+.tiles-layer[data-tile-skin="pulse-rings"] .tile-hold .hold-head {
+  left: 50%;
+  right: auto;
+  bottom: 7px;
+  width: 16px;
+  height: 16px;
+  border: 2px solid rgba(255,255,255,.86);
+  border-radius: 50%;
+  background: rgba(12,14,24,.9);
+  transform: translateX(-50%);
+}
+.tiles-layer[data-tile-skin="pulse-rings"] .tile-hold.is-holding {
+  filter: none;
+  border-color: var(--tile-lane);
+  box-shadow: inset 0 0 0 1px rgba(255,255,255,.12);
+}
+@media (prefers-reduced-motion: reduce) {
+  .tiles-layer[data-tile-skin="pulse-rings"] .tile::before { box-shadow: none; }
+}
+@media (forced-colors: active) {
+  .tiles-layer[data-tile-skin="pulse-rings"] .tile::before,
+  .tiles-layer[data-tile-skin="pulse-rings"] .tile-hold .hold-head {
+    border-color: CanvasText;
+    box-shadow: none;
+  }
+}
