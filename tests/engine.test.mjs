@@ -119,6 +119,31 @@ test('MusicClock fige le temps en pause et en buffering, puis reprend sans saut'
   assert.ok(Math.abs(env.clock.tick().musicalTime - 1.75) < 0.03);
 });
 
+test('MusicClock ignore une mesure YouTube périmée reçue dans PAUSED', () => {
+  const env = createVirtualEnv({ steppedIntervalMs: 200 });
+  env.setPlaying(true);
+  env.clock.start(0);
+  env.advance(700);
+  const predicted = env.clock.getRawTime();
+  assert.ok(predicted >= 0.69 && predicted <= 0.71);
+
+  // Le callback PAUSED arrive avec le dernier palier, inférieur à la prédiction.
+  env.clock.pause(0.6);
+  const frozen = env.clock.getRawTime();
+  assert.ok(Math.abs(frozen - predicted) < 0.001);
+  env.advance(5000);
+  assert.ok(Math.abs(env.clock.getRawTime() - frozen) < 0.001);
+});
+
+test('MusicClock conserve une mesure de pause plus avancée que la prédiction', () => {
+  const env = createVirtualEnv({ steppedIntervalMs: 200 });
+  env.setPlaying(true);
+  env.clock.start(0);
+  env.advance(700);
+  env.clock.pause(0.82);
+  assert.ok(Math.abs(env.clock.getRawTime() - 0.82) < 0.001);
+});
+
 test('MusicClock détecte les seeks avant et arrière', () => {
   const env = createVirtualEnv({ steppedIntervalMs: 16 });
   env.setPlaying(true);
