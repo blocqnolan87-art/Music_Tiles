@@ -2009,9 +2009,9 @@ textarea:focus-visible,
   right: auto;
   top: 50%;
   bottom: auto;
-  width: clamp(24px, 5.2vw, 42px);
-  height: clamp(24px, 5.2vw, 42px);
-  border: 2px solid var(--tile-lane);
+  width: clamp(42px, 11vw, 68px);
+  height: clamp(42px, 11vw, 68px);
+  border: 3px solid var(--tile-lane);
   border-radius: 50%;
   background: rgba(12, 14, 24, .72);
   box-shadow: 0 0 0 4px rgba(255,255,255,.035), 0 0 10px color-mix(in srgb, var(--tile-lane) 28%, transparent);
@@ -2024,8 +2024,8 @@ textarea:focus-visible,
   position: absolute;
   left: 50%;
   top: 50%;
-  width: clamp(10px, 2.2vw, 18px);
-  height: clamp(10px, 2.2vw, 18px);
+  width: clamp(18px, 4.5vw, 28px);
+  height: clamp(18px, 4.5vw, 28px);
   border: 1px solid rgba(255,255,255,.82);
   border-radius: 50%;
   background: transparent;
