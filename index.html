@@ -178,6 +178,59 @@ summary{font-size:12px}
 .stage[data-vibe] .tile.good{background:linear-gradient(180deg,#eafff5,#56dba8 35%,#168a69);border-color:#c6ffe8}
 .stage[data-vibe] .hitline{background:linear-gradient(90deg,transparent,#4acbff,#eaffff,#4acbff,transparent);box-shadow:0 0 12px #38bfff88}
 
+
+/* Piano Tiles-style board: four full-width lanes and solid, square note blocks */
+.stage{
+ background:linear-gradient(180deg,#182131 0%,#101827 58%,#0b1422 100%);
+ border:1px solid #53647a;border-radius:12px;
+ box-shadow:inset 0 0 35px #0008,0 12px 30px #0005;
+}
+.stage:before{
+ background:repeating-linear-gradient(180deg,transparent 0,transparent 69px,#dcecff0a 70px,#dcecff0a 71px);
+}
+.stage .lane{border-right:1px solid #d9eaff26;background:linear-gradient(90deg,#ffffff03,transparent 50%,#00000008)}
+.stage .lane:nth-child(2),.stage .lane:nth-child(4){background:#ffffff05}
+.stage .tile{
+ width:25%!important;height:68px;border-radius:3px!important;
+ transform:none!important;clip-path:none!important;
+ background:linear-gradient(180deg,#35445a 0%,#172438 16%,#080f1d 100%)!important;
+ border:1px solid #91a9c5!important;
+ border-top:3px solid #d6e9ff!important;
+ box-shadow:0 3px 0 #030812,0 5px 12px #0009,inset 0 1px 0 #ffffff35!important;
+ opacity:1!important;
+}
+.stage .tile:after{
+ content:"";position:absolute;left:5px;right:5px;top:5px;height:2px;
+ background:linear-gradient(90deg,transparent,#c9eaffaa,transparent);
+ border:0!important;border-radius:0!important;pointer-events:none;
+}
+.stage .tile.good{
+ background:linear-gradient(180deg,#49d6b2 0%,#087d75 18%,#064c50 100%)!important;
+ border-color:#8cffe5!important;border-top-color:#e0fff7!important;
+}
+.stage .tile.hold-tile{
+ border-radius:3px!important;
+ background:linear-gradient(180deg,#51cfff 0%,#12618e 10%,#09263e 100%)!important;
+ border:1px solid #a9eaff!important;border-top:3px solid #e1f8ff!important;
+ box-shadow:0 3px 0 #03111e,0 0 14px #28bfff55,inset 0 0 0 2px #ffffff12!important;
+}
+.stage .tile.hold-tile:after{
+ left:6px;right:6px;top:8px;bottom:8px;height:auto;
+ border:1px solid #bceeff55!important;background:transparent;border-radius:1px;
+}
+.stage .hold-label{
+ color:#e9faff;font-size:8px;letter-spacing:2px;font-weight:950;
+ text-shadow:0 1px 3px #001a2b;writing-mode:vertical-rl;transform:none;
+}
+.stage .tile.holding{
+ filter:brightness(1.3);
+ box-shadow:0 0 0 2px #e4faff,0 0 22px #4bcfffaa,inset 0 0 15px #ffffff35!important;
+}
+.stage .tile.chord-tile{border:2px solid #f2fbff!important;box-shadow:0 0 0 1px #071323,0 0 15px #75dfff!important}
+.stage .tile.perfect{background:linear-gradient(180deg,#f8e8a3,#b77b36 20%,#4c2b18)!important}
+.stage .hitline{height:4px;background:linear-gradient(90deg,transparent,#e6f8ff,#54d8ff,#e6f8ff,transparent);box-shadow:0 0 14px #53d8ff99}
+@media(max-width:520px){.stage .tile{height:68px}}
+
 </style>
 </head>
 <body>
@@ -762,7 +815,7 @@ function spawn(beatNumber=beat,spawnTime=getMediaTime(),forcedLane=null,holdDura
   const stageH=$('stage').clientHeight,lineY=stageH-76;
   const travelSeconds=localAudioMode?audioChartTravel:spawnEvery*3/1000;
   const height=duration>.20?Math.max(64,(lineY/travelSeconds)*duration):64;
-  el.style.left='calc('+((column*25)+2)+'% )';el.style.height=height+'px';
+  el.style.left=(column*25)+'%';el.style.width='25%';el.style.height=height+'px';
   if(duration>.20)el.innerHTML='<span class="hold-label">MAINTIENS</span>';
   $('tiles').append(el);
   tiles.push({el,lane:column,y:-height,height,targetY:lineY-height,travelSeconds,created:performance.now(),spawnMediaTime:spawnTime,holdDuration:duration,holdEndTargetMediaTime:spawnTime+travelSeconds+duration,holding:false,holdEndMediaTime:0,holdStartMediaTime:0,holdStartY:0,holdSpeed:0,holdY:0});
