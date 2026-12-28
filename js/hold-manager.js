@@ -163,28 +163,24 @@ export function releaseHold(note, musicalTime, releaseTolerance = RELEASE_TOLERA
   note.holdPointerId = null;
   note.holdInputKey = null;
 
-  // Tolérance plus large si le joueur relâche tout près de la fin
-  if (absErr <= tol || error > 0 && error <= tol * 1.15) {
-    note.holdProgress = 1;
-    note.holdState = HOLD_STATES.COMPLETED;
-    const grade = absErr <= tol * 0.48 ? 'PERFECT' : 'SUPER';
-    return { note, success: true, grade, error };
-  }
-
-  // Relâché légèrement avant la fin : si > 82% accompli en mode souple/normal, on valide en GOOD
-  const progress = computeHoldProgress(note, musicalTime);
-  if (error < 0 && progress >= 0.85 && tol >= 0.2) {
+  // Un relâchement anticipé reste une réussite partielle, même dans la
+  // fenêtre de tolérance : le score suit exactement la durée réellement tenue.
+  if (error < 0) {
+    const progress = computeHoldProgress(note, musicalTime);
     note.holdProgress = progress;
     note.holdState = HOLD_STATES.COMPLETED;
-    return { note, success: true, grade: 'GOOD', error };
+    return { note, success: true, grade: 'GOOD', error, progress, partial: true };
   }
 
-  note.holdProgress = progress;
-  note.holdState = HOLD_STATES.FAILED;
-  return {
-    note,
-    success: false,
-    reason: error < 0 ? 'Relâché trop tôt' : 'Relâché trop tard',
-    error,
-  };
+  // Après la fin, la tolérance absorbe uniquement le léger retard tactile.
+  if (error <= tol * 1.15) {
+    note.holdProgress = 1;
+    note.holdState = HOLD_STATES.COMPLETED;
+    const grade = error <= tol * 0.48 ? 'PERFECT' : 'SUPER';
+    return { note, success: true, grade, error, progress: 1 };
+  }
+
+  note.holdProgress = 1;
+  note.holdState = HOLD_STATES.COMPLETED;
+  return { note, success: true, grade: 'GOOD', error, progress: 1, partial: true };
 }

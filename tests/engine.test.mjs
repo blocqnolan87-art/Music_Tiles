@@ -206,21 +206,31 @@ test('HoldManager : progression exacte, relâchement trop tôt vs réussi vs tol
   assert.equal(note.holdState, HOLD_STATES.ACTIVE);
   assert.ok(Math.abs(computeHoldProgress(note, 2.5) - 0.5) < 0.001);
 
-  // Relâché bien trop tôt -> échec
+  // Relâché avant la fin : la note est validée avec un crédit partiel.
   const early = releaseHold({ ...note }, 2.3, RELEASE_TOLERANCES.strict);
-  assert.equal(early.success, false);
-  assert.equal(early.reason, 'Relâché trop tôt');
+  assert.equal(early.success, true);
+  assert.equal(early.partial, true);
+  assert.equal(early.grade, 'GOOD');
+  assert.ok(Math.abs(early.progress - 0.3) < 0.001);
 
-  // Relâché dans la tolérance -> succès
-  const ok = releaseHold({ ...note }, 2.94, RELEASE_TOLERANCES.normal);
+  // Même proche de la fin, un relâchement anticipé reste proportionnel.
+  const nearEnd = releaseHold({ ...note }, 2.94, RELEASE_TOLERANCES.normal);
+  assert.equal(nearEnd.success, true);
+  assert.equal(nearEnd.partial, true);
+  assert.ok(Math.abs(nearEnd.progress - 0.94) < 0.001);
+
+  // Après la fin, la tolérance tactile valide le maintien complet.
+  const ok = releaseHold({ ...note }, 3.04, RELEASE_TOLERANCES.normal);
   assert.equal(ok.success, true);
+  assert.equal(ok.partial, undefined);
   assert.equal(ok.grade, 'PERFECT');
 
-  // Strict échoue à -0.20s mais souple réussit
-  const strictFail = releaseHold({ ...note }, 2.75, RELEASE_TOLERANCES.strict);
-  const lenientOk = releaseHold({ ...note }, 2.86, RELEASE_TOLERANCES.lenient);
-  assert.equal(strictFail.success, false);
-  assert.equal(lenientOk.success, true);
+  // Le mode strict et le mode souple accordent tous deux un crédit avant la fin.
+  const strictEarly = releaseHold({ ...note }, 2.75, RELEASE_TOLERANCES.strict);
+  const lenientEarly = releaseHold({ ...note }, 2.6, RELEASE_TOLERANCES.lenient);
+  assert.equal(strictEarly.success, true);
+  assert.equal(lenientEarly.success, true);
+  assert.ok(strictEarly.progress > lenientEarly.progress);
 });
 
 test('Notes longues : survivent à une pause, reprise et buffering sans rester bloquées', () => {
@@ -771,5 +781,8 @@ test('Pulse Rings est proposé, persistant et appliqué sans modifier les notes 
   assert.match(app, /el\.className = 'tile tile-hold'/);
   assert.match(app, /track\.className = 'hold-track'/);
   assert.match(css, /\.tiles-layer\[data-tile-skin="pulse-rings"\] \.tile-hold \.hold-track/);
+  assert.match(css, /width: clamp\(84px, 22vw, 136px\)/);
+  assert.match(css, /height: clamp\(84px, 22vw, 136px\)/);
+  assert.match(css, /width: 56px;\s*height: 56px;/);
   assert.match(css, /prefers-reduced-motion: reduce/);
 });
