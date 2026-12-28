@@ -241,7 +241,7 @@ const KEY='musicTilesYouTubeKeyV1',BEST='musicTilesBestV2',BPM_KEY='musicTilesBp
 let yt=null,ytReady=false,videoId='',videoTitle='',videoThumb='',localAudioMode=false,localAudioUrl='',audioSourceNode=null,analyser=null,frequencyData=null,lastAudioHit=0,energyFloor=0,energyPeak=0,running=false,paused=false,raf=0,lastFrame=0,lastSpawn=0,tiles=[],score=0,combo=0,hits=0,misses=0,lives=3,beat=0,spawnEvery=500,travelMs=1450,spawnTimer=0;
 let currentVibe='cosmic',vibeLabel='Ambiance cosmique',vibeHint='Palette néon par défaut';
 let songTempoBpm=112,tempoSource='estimation de style',tempoUserOverride=false;
-let waitingForPlayback=false,audioCtx=null,lastScheduledBeat=-1,gameStartMediaTime=0,beatOffset=0,tapTimes=[],soundEnabled=false;
+let waitingForPlayback=false,audioCtx=null,lastScheduledBeat=-1,gameStartMediaTime=0,beatOffset=0,tapTimes=[],tapMediaTimes=[],youtubeBeatPhase=0,soundEnabled=false;
 let audioChart=[],audioChartGroups=[],audioChartCursor=0,audioChartReady=false,audioChartTravel=1.5,audioAnalysisToken=0,heldLanes=new Set(),gameRunToken=0;
 let audioLaneProfiles=[],audioFingerprint=0,lastClockMedia=null,lastClockPerf=0;
 function getMediaTime(){try{if(localAudioMode)return Math.max(0,Number($('localAudio').currentTime)||0);return ytReady&&yt?Math.max(0,Number(yt.getCurrentTime())||0):0}catch(error){return 0}}
@@ -465,7 +465,8 @@ function applyYouTubeTempo(value,source='réglage manuel'){
   const now=getMediaTime(),beatSeconds=60/bpm,nearest=Math.round((now-beatOffset)/beatSeconds);
   beatOffset=now-nearest*beatSeconds;lastScheduledBeat=nearest;clearTiles();
   $('feedback').textContent='Tempo ajusté · synchronisation recalée';
- }
+ }else if(!localAudioMode){youtubeBeatPhase=((youtubeBeatPhase%(60/bpm))+(60/bpm))%(60/bpm);}
+
  $('tempoStatus').textContent='Tempo YouTube : '+bpm+' BPM · '+source+'.';
 }
 $('bpm').addEventListener('change',()=>applyYouTubeTempo($('bpm').value,'réglage manuel'));
@@ -507,7 +508,24 @@ $('applyDetectedBpm').addEventListener('click',()=>{
  $('tempoStatus').textContent='Tempo indicatif appliqué : '+bpm+' BPM. Tu peux encore le modifier.';
  $('applyDetectedBpm').hidden=true;
 });
-$('tapTempoBtn').addEventListener('click',()=>{const now=performance.now();if(tapTimes.length&&now-tapTimes[tapTimes.length-1]>2200)tapTimes=[];tapTimes.push(now);$('tempoStatus').textContent='Tap '+tapTimes.length+'/4 — continue à taper sur les temps.';if(tapTimes.length===4){const gaps=tapTimes.slice(1).map((t,i)=>t-tapTimes[i]).sort((a,b)=>a-b);const interval=(gaps[1]+gaps[2])/2;const bpm=Math.max(60,Math.min(220,Math.round(60000/interval)));applyYouTubeTempo(bpm,'estimé par 4 taps');tapTimes=[];}});
+$('tapTempoBtn').addEventListener('click',()=>{
+ const now=performance.now(),mediaNow=getMediaTime();
+ if(tapTimes.length&&now-tapTimes[tapTimes.length-1]>2200){tapTimes=[];tapMediaTimes=[];}
+ tapTimes.push(now);tapMediaTimes.push(mediaNow);
+ $('tempoStatus').textContent='Tap '+tapTimes.length+'/4 — tape sur les temps pendant la lecture YouTube.';
+ if(tapTimes.length===4){
+  const gaps=tapMediaTimes.slice(1).map((t,i)=>t-tapMediaTimes[i]).filter(g=>g>.25&&g<1.5).sort((a,b)=>a-b);
+  if(gaps.length>=2){
+   const interval=gaps.length>=3?(gaps[1]+gaps[2])/2:gaps.reduce((a,b)=>a+b,0)/gaps.length;
+   const bpm=Math.max(60,Math.min(220,Math.round(60/interval)));
+   const beatSeconds=60/bpm,phases=tapMediaTimes.map(t=>((t%beatSeconds)+beatSeconds)%beatSeconds).sort((a,b)=>a-b);
+   youtubeBeatPhase=phases[Math.floor(phases.length/2)];
+   applyYouTubeTempo(bpm,'calibré sur 4 taps YouTube');
+   $('tempoStatus').textContent='Synchronisation calibrée · '+bpm+' BPM · phase audio estimée. Lance la partie pour conserver ce calage.';
+  }else $('tempoStatus').textContent='Taps trop rapprochés ou lecture arrêtée. Recommence pendant la lecture.';
+  tapTimes=[];tapMediaTimes=[];
+ }
+});
 function detectVibe(title){
  const s=(title||'').toLowerCase();
  const rules=[
@@ -690,7 +708,7 @@ function startGame(){
 }
 function beginSyncedGame(runToken=gameRunToken){
  if(runToken!==gameRunToken||!waitingForPlayback)return;
- waitingForPlayback=false;running=true;paused=false;gameStartMediaTime=getMediaTime();beatOffset=gameStartMediaTime;lastScheduledBeat=-1;lastClockMedia=gameStartMediaTime;lastClockPerf=performance.now();
+ waitingForPlayback=false;running=true;paused=false;gameStartMediaTime=getMediaTime();const beatSeconds=60/Math.max(60,Math.min(220,Number($('bpm').value)||120));beatOffset=gameStartMediaTime+youtubeBeatPhase;lastScheduledBeat=Math.floor((gameStartMediaTime-beatOffset)/beatSeconds);lastClockMedia=gameStartMediaTime;lastClockPerf=performance.now();
  lastFrame=performance.now();lastSpawn=lastFrame;raf=requestAnimationFrame(loop);$('gameState').textContent='EN JEU';$('feedback').textContent='Le rythme est lancé — joue !';
 }
 function pauseActiveHolds(){
@@ -717,8 +735,9 @@ function youtubeHoldDuration(beatNumber,section){
  // Des maintiens réguliers, plus fréquents pendant les drops, pour que ce type de note fasse partie du gameplay normal.
  if(phase!==5&&!(section.index===2&&phase%4===1))return 0;
  const beatSeconds=60/Math.max(60,Math.min(220,songTempoBpm));
- const beats=currentVibe==='chill'?2.8:currentVibe==='rap'?2.2:currentVibe==='rock'?2.0:2.5;
- return Math.max(1.05,Math.min(2.0,beatSeconds*beats));
+ const beats=currentVibe==='chill'?2:currentVibe==='rap'?1.5:currentVibe==='rock'?2:2;
+ // La fin du maintien tombe exactement sur une subdivision musicale, sans durée arbitraire.
+ return beatSeconds*beats;
 }
 function spawn(beatNumber=beat,spawnTime=getMediaTime(),forcedLane=null,holdDuration=0,accent=false,noteRole=''){
  const mode=$('difficulty').value;
@@ -742,7 +761,7 @@ function spawn(beatNumber=beat,spawnTime=getMediaTime(),forcedLane=null,holdDura
   if(role){const names={bass:'BASSE',impact:'IMPACT',melody:'MÉLODIE',texture:'TEXTURE'};el.title=names[role]||role;el.dataset.role=role;el.setAttribute('aria-label',names[role]||role);}
   const stageH=$('stage').clientHeight,lineY=stageH-76;
   const travelSeconds=localAudioMode?audioChartTravel:spawnEvery*3/1000;
-  const height=duration>.20?Math.max(64,Math.min(360,(lineY/travelSeconds)*duration)):64;
+  const height=duration>.20?Math.max(64,(lineY/travelSeconds)*duration):64;
   el.style.left='calc('+((column*25)+2)+'% )';el.style.height=height+'px';
   if(duration>.20)el.innerHTML='<span class="hold-label">MAINTIENS</span>';
   $('tiles').append(el);
