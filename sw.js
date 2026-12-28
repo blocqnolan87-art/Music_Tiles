@@ -1,4 +1,4 @@
-const CACHE = 'music-tiles-shell-v34';
+const CACHE = 'music-tiles-shell-v35';
 const FILES = [
   './',
   './index.html',
@@ -7,6 +7,7 @@ const FILES = [
   './icon.svg',
   './js/app.js',
   './js/music-clock.js',
+  './js/beat-grid.js',
   './js/hold-manager.js',
   './js/chart-generator.js',
   './js/game-engine.js',
