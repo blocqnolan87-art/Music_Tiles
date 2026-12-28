@@ -1,916 +1,322 @@
 <!doctype html>
 <html lang="fr">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#070812">
-<meta name="referrer" content="strict-origin-when-cross-origin">
-<meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="Music Tiles">
-<link rel="manifest" href="./manifest.webmanifest">
-<link rel="icon" href="./icon.svg" type="image/svg+xml">
-<title>Music Tiles — Play the beat</title>
-<style>
-:root{color-scheme:dark;--bg:#080914;--panel:#111426;--panel2:#171b31;--line:#ffffff16;--text:#f5f7ff;--muted:#969db8;--cyan:#64e8ff;--purple:#a78bfa;--pink:#ff70c8;--green:#7df2bf;--danger:#ff7185;--radius:22px}
-*{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 50% -15%,#33235c 0,transparent 45%),radial-gradient(ellipse at 100% 40%,#102b45 0,transparent 38%),var(--bg);color:var(--text);font-family:ui-rounded,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;-webkit-font-smoothing:antialiased}
-button,input,select{font:inherit}button{cursor:pointer;touch-action:manipulation}button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--cyan);outline-offset:3px}
-main{width:min(100%,760px);margin:auto;padding:calc(12px + env(safe-area-inset-top)) 15px calc(32px + env(safe-area-inset-bottom))}
-.topbar{display:flex;align-items:center;justify-content:space-between;padding:5px 3px 18px}.logo{font-size:19px;font-weight:1000;letter-spacing:2px}.logo em{font-style:normal;color:var(--cyan)}.live{display:flex;align-items:center;gap:7px;color:#b9c2dc;font-size:10px;font-weight:800;letter-spacing:1.4px}.dot{width:7px;height:7px;border-radius:50%;background:var(--green);box-shadow:0 0 12px var(--green)}
-.hero{padding:17px 5px 18px}.eyebrow{font-size:10px;font-weight:900;letter-spacing:2px;color:var(--cyan)}h1{font-size:clamp(31px,8vw,49px);line-height:.98;letter-spacing:-1.8px;margin:10px 0 12px;font-weight:950}.gradient{background:linear-gradient(100deg,var(--cyan),#b8a0ff 58%,var(--pink));background-clip:text;color:transparent}.sub{font-size:13px;line-height:1.6;color:var(--muted);max-width:520px;margin:0}
-.panel{background:linear-gradient(150deg,#171b31ee,#101326f2);border:1px solid var(--line);border-radius:var(--radius);padding:16px;margin:12px 0;box-shadow:0 18px 55px #0003;backdrop-filter:blur(12px)}.section-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}.section-title{font-size:15px;font-weight:900;letter-spacing:.1px}.tiny{font-size:10px;color:var(--muted)}.pill{border:1px solid #ffffff1c;border-radius:99px;padding:5px 9px;color:#c4c9df;font-size:9px;font-weight:850;letter-spacing:1px}
-.searchbar{display:flex;gap:8px}.searchbar input{flex:1;min-width:0}.input{width:100%;border:1px solid #ffffff1b;border-radius:14px;background:#090d1d;color:var(--text);padding:13px 14px;font-size:14px;outline:none}.input::placeholder{color:#6f7896}
-.btn{border:0;border-radius:14px;padding:12px 15px;font-size:11px;font-weight:950;letter-spacing:.7px;color:#07101a;background:linear-gradient(110deg,var(--cyan),#a9a0ff);box-shadow:0 7px 22px #5de7ff25}.btn:active{transform:scale(.98)}.btn:disabled{opacity:.42;cursor:not-allowed;box-shadow:none}.btn.secondary{background:#252a43;color:#eef1ff;border:1px solid #ffffff16;box-shadow:none}.btn.ghost{background:transparent;color:#c4cbe2;border:1px solid #ffffff20;box-shadow:none}.btn.small{padding:9px 11px;font-size:9px;border-radius:11px}
-.status{font-size:11px;line-height:1.5;color:var(--cyan);min-height:18px;margin:10px 2px 0}.results{display:grid;gap:8px;margin-top:12px}.result{display:grid;grid-template-columns:112px minmax(0,1fr);gap:11px;align-items:center;padding:8px;background:#090d1b;border:1px solid #ffffff12;border-radius:15px}.result img{display:block;width:112px;aspect-ratio:16/9;object-fit:cover;border-radius:9px;background:#222}.result-title{font-size:11px;line-height:1.35;font-weight:850;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}.result-channel{font-size:9px;color:var(--muted);margin:5px 0 7px}.result-actions{display:flex;gap:6px;align-items:center}.result-actions button{padding:8px 10px;font-size:9px}
-.selected{display:flex;align-items:center;gap:10px;margin-top:12px;padding:10px;border:1px solid #64e8ff30;border-radius:14px;background:#64e8ff0b}.selected img{width:68px;aspect-ratio:16/9;object-fit:cover;border-radius:8px}.selected b{display:block;font-size:11px}.selected small{display:block;color:var(--muted);font-size:9px;margin-top:4px}
-details{border-top:1px solid #ffffff12;margin-top:14px;padding-top:12px}summary{cursor:pointer;color:#c5cbe1;font-size:11px;font-weight:800;list-style:none}summary:after{content:"＋";float:right;color:var(--cyan)}details[open] summary:after{content:"−"}.field{min-width:0}.field label{display:block;font-size:9px;font-weight:850;letter-spacing:1px;color:var(--muted);margin:0 0 6px}.field input,.field select{width:100%}.field-grid{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-top:12px}.help{font-size:10px;color:var(--muted);line-height:1.55;margin:9px 1px 0}.help a{color:var(--cyan)}
-.player-wrap{overflow:hidden;border-radius:15px;background:#03040a;border:1px solid #ffffff12}.player{width:100%;aspect-ratio:16/9;min-height:150px}.player iframe{width:100%;height:100%;border:0}.player-placeholder{height:100%;min-height:150px;display:grid;place-items:center;text-align:center;color:#8d94ae;font-size:11px;padding:20px;background:radial-gradient(ellipse,#202746,#090b17)}.player-placeholder strong{display:block;color:#f2f4ff;font-size:13px;margin-bottom:5px}
-.play-layout{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-top:11px}.game-controls{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-top:9px}
-.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:7px;margin:0 0 7px}.life-status{text-align:center;color:#ff9ebc;font-size:10px;font-weight:950;letter-spacing:1.5px;margin:0 0 10px;text-shadow:0 0 12px #ff70c855}.stat{background:#090d1d;border:1px solid #ffffff0c;border-radius:13px;padding:9px 5px;text-align:center}.stat b{display:block;font-size:clamp(17px,5vw,23px);font-weight:950;letter-spacing:-.5px}.stat small{display:block;color:#8e97b3;font-size:8px;font-weight:850;letter-spacing:1px;margin-top:3px}
-.stage{height:clamp(330px,82vw,455px);max-height:455px;position:relative;overflow:hidden;border:1px solid #ffffff1b;border-radius:17px;background:linear-gradient(180deg,#0a0d1d,#14142d 65%,#1d1639);touch-action:none;user-select:none}
-.stage[data-vibe="electro"]{--v1:#50f5ff;--v2:#936cff;--v3:#e6a3ff;background:radial-gradient(ellipse at 50% 0%,#26396b 0,transparent 55%),linear-gradient(180deg,#071426,#10132c 72%,#17102e)}
-.stage[data-vibe="rap"]{--v1:#ffb24a;--v2:#ff5f63;--v3:#f5e17a;background:radial-gradient(ellipse at 50% 0%,#50301f 0,transparent 56%),linear-gradient(180deg,#16101a,#201323 72%,#27131b)}
-.stage[data-vibe="pop"]{--v1:#ff82d1;--v2:#9c83ff;--v3:#75eaff;background:radial-gradient(ellipse at 50% 0%,#51265a 0,transparent 55%),linear-gradient(180deg,#1b102a,#211432 72%,#28132d)}
-.stage[data-vibe="rock"]{--v1:#ff6d55;--v2:#ffb34d;--v3:#ff3e79;background:radial-gradient(ellipse at 50% 0%,#57251f 0,transparent 55%),linear-gradient(180deg,#180d16,#25121b 72%,#2b1018)}
-.stage[data-vibe="chill"]{--v1:#8ce8ff;--v2:#68c9b6;--v3:#a9bfff;background:radial-gradient(ellipse at 50% 0%,#1c5060 0,transparent 55%),linear-gradient(180deg,#081924,#102733 72%,#102337)}
-.stage[data-vibe="cosmic"]{--v1:#64e8ff;--v2:#a78bfa;--v3:#ff70c8}
-.stage[data-vibe] .hitline{background:linear-gradient(90deg,transparent,var(--v1),#fff,var(--v2),transparent);box-shadow:0 0 16px color-mix(in srgb,var(--v1),transparent 25%)}
-.stage[data-vibe] .tile{background:linear-gradient(135deg,var(--v1),var(--v2) 58%,var(--v3));border-color:#ffffffa0;box-shadow:0 0 18px color-mix(in srgb,var(--v1),transparent 45%),inset 0 1px #ffffffad}
-.stage[data-vibe="electro"] .tile{border-radius:7px;transform:skewX(-7deg)}
-.stage[data-vibe="rap"] .tile{border-radius:5px 15px 5px 15px}
-.stage[data-vibe="pop"] .tile{border-radius:20px}
-.stage[data-vibe="rock"] .tile{border-radius:4px;clip-path:polygon(0 0,92% 0,100% 24%,100% 100%,8% 100%,0 76%)}
-.stage[data-vibe="chill"] .tile{border-radius:18px;height:67px;opacity:.94}
-.vibe-row{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 0 10px;padding:9px 11px;border-radius:12px;background:#ffffff08;border:1px solid #ffffff10}
-.vibe-row b{font-size:10px;letter-spacing:.5px}.vibe-row small{font-size:9px;color:var(--muted)}
-.vibe-dot{width:8px;height:8px;border-radius:50%;display:inline-block;background:var(--cyan);box-shadow:0 0 10px currentColor;margin-right:7px}
-.stage[data-vibe="rap"] .vibe-dot{background:#ffb24a}.stage[data-vibe="pop"] .vibe-dot{background:#ff82d1}.stage[data-vibe="rock"] .vibe-dot{background:#ff6d55}.stage[data-vibe="chill"] .vibe-dot{background:#8ce8ff}
-.stage:before{content:"";position:absolute;inset:0;background:repeating-linear-gradient(180deg,transparent 0,transparent 58px,#ffffff05 59px,#ffffff05 60px);pointer-events:none}
-.lanes{position:absolute;inset:0;display:grid;grid-template-columns:repeat(4,1fr)}.lane{border-right:1px solid #ffffff13;position:relative}.lane:last-child{border:0}.lane:nth-child(2),.lane:nth-child(4){background:#ffffff02}
-.hitline{position:absolute;left:0;right:0;bottom:69px;height:3px;background:linear-gradient(90deg,transparent,var(--cyan),#fff,var(--purple),transparent);box-shadow:0 0 15px #5deaffaa;z-index:2}
-.tiles{position:absolute;inset:0;pointer-events:none}.tile{position:absolute;width:21%;height:61px;border-radius:11px;background:linear-gradient(135deg,#6af2ff,#8d91ff 55%,#c38aff);border:1px solid #ffffff8a;box-shadow:0 0 18px #66dfff55,inset 0 1px #ffffff9c}.tile.good{background:linear-gradient(135deg,#79ffd1,#42c7ff)}
-.tile.hold-tile{border-radius:14px;display:flex;align-items:center;justify-content:center;overflow:hidden;background:linear-gradient(180deg,#fff0a8,var(--v1) 35%,var(--v2));box-shadow:0 0 24px color-mix(in srgb,var(--v1),transparent 30%),inset 0 1px #ffffffbd}
-.tile.hold-tile:after{content:"";position:absolute;inset:8px;border:1px solid #ffffff55;border-radius:9px;pointer-events:none}
-.hold-label{font-size:9px;letter-spacing:1.5px;font-weight:1000;color:#101326;writing-mode:vertical-rl;transform:rotate(180deg)}
-.tile.holding{filter:brightness(1.35);box-shadow:0 0 30px #fff9,inset 0 0 18px #fff8}
-.tile.holding:before{content:"";position:absolute;inset:0;border-radius:inherit;background:linear-gradient(to top,#fff9 0 var(--hold-progress,100%),transparent var(--hold-progress,100%) 100%);pointer-events:none}
-.tile.chord-tile{border:2px solid #fff;box-shadow:0 0 28px #fff9,0 0 16px var(--v1),inset 0 0 12px #ffffff66}
-.tile.chord-tile:not(.hold-tile):after{content:"+";position:absolute;inset:0;display:grid;place-items:center;font-size:22px;font-weight:1000;color:#fff;text-shadow:0 0 10px #fff}.tile.role-bass{border-bottom:4px solid #fff8;filter:saturate(1.12)}
-.tile.role-impact{border-style:dashed;box-shadow:0 0 20px #fff8,inset 0 0 12px #fff5}
-.tile.role-melody{border-radius:18px;box-shadow:0 0 24px color-mix(in srgb,var(--v2),transparent 22%),inset 0 1px #ffffffbd}
-.tile.role-texture{border-style:double;border-width:3px;opacity:.88}
-.tile.perfect{background:linear-gradient(135deg,#fff1a8,#ff83d0);box-shadow:0 0 25px #ff9bd9aa}
-.hitgrid{position:absolute;inset:0;display:grid;grid-template-columns:repeat(4,1fr);z-index:3}.hitgrid button{border:0;border-right:1px solid transparent;border-radius:0;background:transparent;padding:0;outline:none}.hitgrid button:active{background:#64e8ff12}.keyhint{position:absolute;bottom:17px;left:0;right:0;display:grid;grid-template-columns:repeat(4,1fr);text-align:center;color:#727b9b;font-size:10px;font-weight:900;pointer-events:none;z-index:2}
-.overlay{position:absolute;inset:0;z-index:4;display:grid;place-items:center;text-align:center;padding:20px;background:#080914c9;backdrop-filter:blur(7px)}.overlay-box{max-width:290px}.overlay-icon{font-size:31px;margin-bottom:8px}.overlay h2{font-size:21px;margin:0 0 7px}.overlay p{font-size:11px;line-height:1.55;color:#aab2cc;margin:0 0 14px}.feedback{height:27px;text-align:center;padding-top:7px;font-size:11px;color:var(--cyan);font-weight:900;letter-spacing:.7px}.game-note{font-size:9px;line-height:1.5;color:#8992ad;margin:8px 2px 0}
-.bottom{text-align:center;color:#68718e;font-size:9px;line-height:1.6;padding:14px 5px}
-@media(max-width:420px){main{padding-left:11px;padding-right:11px}.panel{padding:13px;border-radius:19px}.result{grid-template-columns:96px minmax(0,1fr)}.result img{width:96px}.searchbar{gap:6px}.searchbar .btn{padding:12px 10px;font-size:9px}.stats{gap:5px}.stat{padding:8px 3px}.stage{height:350px}}
-@media(prefers-reduced-motion:no-preference){.panel{animation:rise .45s ease both}@keyframes rise{from{opacity:0;transform:translateY(7px)}to{opacity:1;transform:none}}}
-
-/* Music Tiles visual refresh — premium mobile-first arcade interface */
-:root{
- --bg:#070812;--panel:#101426;--panel2:#151b31;--line:#ffffff18;
- --text:#f7f8ff;--muted:#9aa4c2;--cyan:#66f0ff;--purple:#a78bfa;
- --pink:#ff7bd5;--green:#85f5c5;--radius:25px;
-}
-body{
- background:
-  radial-gradient(ellipse at 12% 4%,#273e6b66 0,transparent 34%),
-  radial-gradient(ellipse at 90% 18%,#562b6b55 0,transparent 32%),
-  radial-gradient(ellipse at 50% 95%,#102b4b55 0,transparent 40%),var(--bg);
-}
-main{width:min(100%,820px);padding-left:clamp(14px,3vw,24px);padding-right:clamp(14px,3vw,24px)}
-.topbar{position:relative;padding:10px 4px 22px}
-.logo{display:flex;align-items:center;gap:9px;font-size:18px;letter-spacing:1.7px}
-.logo:before{content:"";width:27px;height:27px;border-radius:9px;background:linear-gradient(135deg,var(--cyan),#8b7bff 62%,var(--pink));box-shadow:0 0 24px #68eaff55}
-.logo em{margin-left:-8px}
-.live{padding:8px 11px;border:1px solid #ffffff13;border-radius:99px;background:#ffffff08;font-size:9px;letter-spacing:1px}
-.dot{animation:livePulse 1.8s ease-in-out infinite}
-@keyframes livePulse{50%{opacity:.45;box-shadow:0 0 3px var(--green)}}
-.hero{position:relative;isolation:isolate;overflow:hidden;padding:clamp(23px,5vw,38px);margin:0 0 16px;border:1px solid #ffffff16;border-radius:28px;background:linear-gradient(115deg,#121a32ee,#17132bee 70%,#1b1230ee);box-shadow:0 25px 65px #0005}
-.hero:after{content:"";position:absolute;z-index:-1;width:210px;height:210px;right:-55px;top:-80px;border-radius:50%;background:radial-gradient(circle,#67eaff42,transparent 68%);filter:blur(4px)}
-.eyebrow{display:inline-flex;align-items:center;gap:8px;padding:7px 10px;border:1px solid #65eaff30;border-radius:99px;background:#64e8ff0b;font-size:9px;letter-spacing:1.7px}
-.eyebrow:before{content:"";width:6px;height:6px;border-radius:50%;background:var(--cyan);box-shadow:0 0 10px var(--cyan)}
-h1{font-size:clamp(38px,9vw,62px);letter-spacing:-2.7px;line-height:.94;margin:18px 0 13px}
-.sub{font-size:13px;max-width:440px;color:#b2bad3}
-.panel{position:relative;padding:clamp(15px,3vw,22px);margin:14px 0;border-radius:25px;background:linear-gradient(145deg,#141a30f2,#0e1223f5);border:1px solid #ffffff17;box-shadow:0 20px 55px #0004}
-.section-head{margin-bottom:16px}
-.section-title{font-size:14px;letter-spacing:.2px}
-.pill{background:#ffffff07;color:#bfc8e2;border-color:#ffffff19;padding:6px 10px}
-.input{background:#090d1b;border:1px solid #ffffff20;border-radius:15px;padding:14px 15px;transition:border-color .18s,box-shadow .18s}
-.input:focus{border-color:#65e8ff88;box-shadow:0 0 0 3px #65e8ff12}
-.btn{min-height:44px;border-radius:15px;background:linear-gradient(115deg,#72efff,#a89aff 68%,#e59bea);box-shadow:0 8px 24px #68dfff20;transition:transform .16s,filter .16s,box-shadow .16s}
-.btn:hover:not(:disabled){filter:brightness(1.08);box-shadow:0 10px 28px #68dfff35}
-.btn:active:not(:disabled){transform:translateY(1px) scale(.985)}
-.btn.secondary{background:linear-gradient(145deg,#252d4a,#1b2239);border:1px solid #ffffff1b}
-.btn.ghost{background:#ffffff06;border:1px solid #ffffff20}
-.status{display:flex;align-items:center;min-height:25px;padding:3px 2px;color:#8eeeff}
-.results{gap:9px}
-.result{grid-template-columns:118px minmax(0,1fr);padding:9px;border-radius:17px;background:linear-gradient(135deg,#0b1020,#11172b);border-color:#ffffff14;transition:border-color .18s,transform .18s}
-.result:hover{border-color:#6cecff66;transform:translateY(-1px)}
-.result img{width:118px;border-radius:11px}
-.result-title{font-size:12px;line-height:1.4}
-.result-channel{font-size:10px}
-.selected{border-radius:16px;background:linear-gradient(100deg,#54e7ff13,#a78bfa13);border-color:#6cecff44;padding:12px}
-.selected img{width:76px;border-radius:10px}
-.selected b{font-size:12px;line-height:1.4}
-details{margin-top:17px;padding-top:15px}
-summary{font-size:12px}
-.field label{font-size:9px;letter-spacing:1.15px}
-.field-grid{gap:11px}
-.player-wrap{border-radius:19px;border-color:#ffffff20;box-shadow:0 12px 30px #0005}
-.player{background:#050711}
-.player-placeholder{background:radial-gradient(ellipse at 50% 45%,#25375b,#090d1c 70%)}
-.play-layout{gap:10px}
-.vibe-row{padding:12px 13px;border-radius:15px;background:linear-gradient(110deg,#ffffff09,#ffffff04);border-color:#ffffff13}
-.vibe-row b{font-size:11px}
-.stats{gap:9px;margin-bottom:14px}
-.stat{padding:12px 6px;border-radius:16px;background:linear-gradient(155deg,#0a1020,#11172a);border-color:#ffffff12}
-.stat b{font-size:clamp(19px,5vw,26px);font-variant-numeric:tabular-nums}
-.stat small{font-size:8px;letter-spacing:1.2px}
-.stage{height:clamp(350px,88vw,500px);max-height:500px;border-radius:21px;border-color:#ffffff24;box-shadow:inset 0 0 50px #0004,0 15px 35px #0004}
-.stage:before{background:repeating-linear-gradient(180deg,transparent 0,transparent 62px,#ffffff07 63px,#ffffff07 64px)}
-.hitline{bottom:74px;height:4px}
-.tile{height:64px;border-radius:13px}
-.keyhint{bottom:20px;font-size:11px;color:#aeb9d8}
-.hitgrid button{transition:background .08s}
-.hitgrid button:active{background:#8defff18}
-.overlay{background:linear-gradient(135deg,#080b18d9,#0b0a1bdc);backdrop-filter:blur(12px)}
-.overlay-box{padding:23px 21px;border:1px solid #ffffff20;border-radius:24px;background:linear-gradient(145deg,#1a2440f5,#17142bf5);box-shadow:0 22px 70px #0008}
-.overlay-icon{font-size:37px;filter:drop-shadow(0 0 15px #75eaff55)}
-.overlay h2{font-size:24px;letter-spacing:-.6px}
-.overlay p{font-size:12px}
-.feedback{height:31px;font-size:11px;letter-spacing:1px}
-.game-note{font-size:10px;line-height:1.65;color:#9aa4c2;margin-top:12px}
-.bottom{font-size:10px;color:#7883a4;padding:20px 5px}
-@media(max-width:520px){
- main{padding-left:12px;padding-right:12px}
- .hero{padding:24px 19px;border-radius:23px}
- .topbar{padding-bottom:16px}
- .live{font-size:8px;padding:7px 8px;letter-spacing:.6px}
- .panel{padding:14px;border-radius:21px}
- .result{grid-template-columns:100px minmax(0,1fr);gap:10px}
- .result img{width:100px}
- .result-title{font-size:11px}
- .stage{height:clamp(340px,105vw,440px)}
- .stats{gap:6px}
- .stat{padding:10px 3px;border-radius:13px}
- .play-layout{grid-template-columns:1fr 1fr}
-}
-@media(max-width:360px){
- .live{max-width:120px}
- .result{grid-template-columns:84px minmax(0,1fr)}
- .result img{width:84px}
- .btn{padding-left:9px;padding-right:9px;font-size:9px}
-}
-@media(prefers-reduced-motion:reduce){
- *,*:before,*:after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
-}
-
-
-/* Clean arcade visual direction: uniform geometry and high-contrast blue tiles */
-.stage[data-vibe] .tile,.stage[data-vibe="electro"] .tile,.stage[data-vibe="rap"] .tile,.stage[data-vibe="pop"] .tile,.stage[data-vibe="rock"] .tile,.stage[data-vibe="chill"] .tile{transform:none;clip-path:none;border-radius:9px;background:linear-gradient(180deg,#d9f7ff 0%,#55c9ef 22%,#1683c8 100%);border:1px solid #c8f3ff;box-shadow:0 3px 0 #07517f,0 0 13px #39b8f077,inset 0 1px 0 #ffffffc9;opacity:1}
-.stage[data-vibe] .tile.hold-tile{border-radius:7px;background:linear-gradient(180deg,#f5fbff 0%,#8ce7ff 7%,#299ed5 34%,#12618f 100%);border:2px solid #d9f8ff;box-shadow:0 0 0 1px #0a426b,0 0 18px #35c4ff66,inset 0 0 0 3px #ffffff20;overflow:hidden}
-.tile.hold-tile:after{inset:5px;border:1px solid #ffffff55;border-radius:3px}
-.hold-label{font-size:8px;letter-spacing:2px;color:#f5fcff;text-shadow:0 1px 2px #063c60;writing-mode:horizontal-tb;transform:none}
-.tile.holding{filter:brightness(1.08);box-shadow:0 0 0 2px #e8fbff,0 0 24px #49caffaa,inset 0 0 18px #ffffff44}
-.tile.holding:before{background:linear-gradient(to top,#e8fbff33 0 var(--hold-progress,100%),transparent var(--hold-progress,100%) 100%)}
-.stage[data-vibe] .tile.chord-tile{border:2px solid #fff;box-shadow:0 0 0 2px #0b5481,0 0 16px #70dfff}
-.stage[data-vibe] .tile.good{background:linear-gradient(180deg,#eafff5,#56dba8 35%,#168a69);border-color:#c6ffe8}
-.stage[data-vibe] .hitline{background:linear-gradient(90deg,transparent,#4acbff,#eaffff,#4acbff,transparent);box-shadow:0 0 12px #38bfff88}
-
-
-/* Piano Tiles-style board: four full-width lanes and solid, square note blocks */
-.stage{
- background:linear-gradient(180deg,#182131 0%,#101827 58%,#0b1422 100%);
- border:1px solid #53647a;border-radius:12px;
- box-shadow:inset 0 0 35px #0008,0 12px 30px #0005;
-}
-.stage:before{
- background:repeating-linear-gradient(180deg,transparent 0,transparent 69px,#dcecff0a 70px,#dcecff0a 71px);
-}
-.stage .lane{border-right:1px solid #d9eaff26;background:linear-gradient(90deg,#ffffff03,transparent 50%,#00000008)}
-.stage .lane:nth-child(2),.stage .lane:nth-child(4){background:#ffffff05}
-.stage .tile{
- width:25%!important;height:68px;border-radius:3px!important;
- transform:none!important;clip-path:none!important;
- background:linear-gradient(180deg,#35445a 0%,#172438 16%,#080f1d 100%)!important;
- border:1px solid #91a9c5!important;
- border-top:3px solid #d6e9ff!important;
- box-shadow:0 3px 0 #030812,0 5px 12px #0009,inset 0 1px 0 #ffffff35!important;
- opacity:1!important;
-}
-.stage .tile:after{
- content:"";position:absolute;left:5px;right:5px;top:5px;height:2px;
- background:linear-gradient(90deg,transparent,#c9eaffaa,transparent);
- border:0!important;border-radius:0!important;pointer-events:none;
-}
-.stage .tile.good{
- background:linear-gradient(180deg,#49d6b2 0%,#087d75 18%,#064c50 100%)!important;
- border-color:#8cffe5!important;border-top-color:#e0fff7!important;
-}
-.stage .tile.hold-tile{
- border-radius:3px!important;
- background:linear-gradient(180deg,#51cfff 0%,#12618e 10%,#09263e 100%)!important;
- border:1px solid #a9eaff!important;border-top:3px solid #e1f8ff!important;
- box-shadow:0 3px 0 #03111e,0 0 14px #28bfff55,inset 0 0 0 2px #ffffff12!important;
-}
-.stage .tile.hold-tile:after{
- left:6px;right:6px;top:8px;bottom:8px;height:auto;
- border:1px solid #bceeff55!important;background:transparent;border-radius:1px;
-}
-.stage .hold-label{
- color:#e9faff;font-size:8px;letter-spacing:2px;font-weight:950;
- text-shadow:0 1px 3px #001a2b;writing-mode:vertical-rl;transform:none;
-}
-.stage .tile.holding{
- filter:brightness(1.3);
- box-shadow:0 0 0 2px #e4faff,0 0 22px #4bcfffaa,inset 0 0 15px #ffffff35!important;
-}
-.stage .tile.chord-tile{border:2px solid #f2fbff!important;box-shadow:0 0 0 1px #071323,0 0 15px #75dfff!important}
-.stage .tile.perfect{background:linear-gradient(180deg,#f8e8a3,#b77b36 20%,#4c2b18)!important}
-.stage .hitline{height:4px;background:linear-gradient(90deg,transparent,#e6f8ff,#54d8ff,#e6f8ff,transparent);box-shadow:0 0 14px #53d8ff99}
-@media(max-width:520px){.stage .tile{height:68px}}
-
-</style>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+  <meta name="theme-color" content="#0b0e14">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Music Tiles">
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" href="./icon.svg" type="image/svg+xml">
+  <title>Music Tiles — Play the beat</title>
+  <meta name="description" content="Jeu de rythme mobile à quatre voies synchronisé avec YouTube ou vos fichiers audio locaux.">
+  <meta property="og:title" content="Music Tiles — Play the beat">
+  <meta property="og:description" content="Jeu de rythme mobile à quatre voies synchronisé avec YouTube ou vos fichiers audio locaux.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="./styles.css">
 </head>
 <body>
-<main>
-<header class="topbar"><div class="logo">MUSIC<em>TILES</em></div><div class="live"><span class="dot"></span> YOUR RHYTHM, YOUR GAME</div></header>
-<section class="hero"><div class="eyebrow">LE JEU DE RYTHME</div><h1>Ta musique.<br><span class="gradient">Tes réflexes.</span></h1><p class="sub">Choisis un morceau sur YouTube, règle le tempo et attrape les tuiles au bon moment. À toi de jouer.</p></section>
-<section class="panel" aria-labelledby="searchTitle">
-<div class="section-head"><div class="section-title" id="searchTitle">01 · Trouve ton morceau</div><span class="pill">YOUTUBE</span></div>
-<div class="searchbar"><input class="input" id="query" type="search" placeholder="Artiste, titre, morceau…" autocomplete="off" enterkeyhint="search" aria-label="Rechercher une musique"><button class="btn" id="searchBtn">CHERCHER</button></div>
-<div class="field" style="margin-top:14px">
- <label for="audioFile">MODE MUSIQUE RÉELLE · IMPORTER UN FICHIER AUDIO</label>
- <input class="input" id="audioFile" type="file" accept="audio/*">
- <p class="help" id="audioStatus">Importe un fichier audio de ton téléphone pour que le jeu détecte les vrais impacts du morceau. Le fichier reste sur ton appareil.</p>
- <button class="btn secondary" id="applyDetectedBpm" type="button" hidden style="width:100%;margin-top:8px">APPLIQUER LE TEMPO DÉTECTÉ</button>
-</div>
-<audio id="localAudio" preload="metadata" style="display:none"></audio>
+  <div class="app-shell" id="appShell" data-view="home">
+    <!-- ==================== VUE ACCUEIL ==================== -->
+    <section class="view view-home" id="viewHome" aria-label="Accueil">
+      <header class="top-bar">
+        <span class="wordmark">Music Tiles</span>
+        <button class="icon-btn" id="openSettingsHome" type="button" aria-label="Ouvrir les réglages">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="4" y1="6" x2="20" y2="6"></line>
+            <circle cx="9" cy="6" r="2"></circle>
+            <line x1="4" y1="12" x2="20" y2="12"></line>
+            <circle cx="15" cy="12" r="2"></circle>
+            <line x1="4" y1="18" x2="20" y2="18"></line>
+            <circle cx="10" cy="18" r="2"></circle>
+          </svg>
+          <span>Réglages</span>
+        </button>
+      </header>
 
-<div class="status" id="status" role="status" aria-live="polite">Recherche prête. Entre un titre ou un artiste.</div>
-<div class="results" id="results"></div>
-<div class="selected" id="selected" hidden><img id="selectedThumb" alt=""><div><b id="selectedTitle"></b><small>SON SÉLECTIONNÉ · prêt à lancer</small></div></div>
-<details id="settings"><summary>Réglages YouTube et clé API</summary>
-<div class="field" style="margin-top:12px"><label for="apiKey">CLÉ API YOUTUBE DATA V3</label><input class="input" id="apiKey" type="password" placeholder="Colle ta clé API" autocomplete="off"></div>
-<div class="play-layout"><button class="btn" id="saveKey">ENREGISTRER</button><button class="btn secondary" id="forgetKey">EFFACER LA CLÉ</button></div>
-<p class="help">Ta clé est stockée localement dans ce navigateur, sans chiffrement : elle reste accessible aux scripts de cette page et à toute personne ayant accès à l’appareil. Utilise une clé dédiée, limite-la à YouTube Data API v3 et au référent https://blocqnolan87-art.github.io/* dans Google Cloud. Ne la partage jamais et ne la publie pas dans le dépôt.</p>
-</details>
-</section>
-<section class="panel">
-<div class="section-head"><div class="section-title">02 · Le lecteur</div><span class="pill">PLAYER OFFICIEL</span></div>
-<div class="player-wrap"><div class="player" id="player"><div class="player-placeholder"><div><strong>Ton prochain morceau commence ici</strong>Choisis une vidéo dans les résultats YouTube.</div></div></div></div>
-<div class="field-grid">
-<div class="field"><label for="bpm">TEMPO · BPM</label><input class="input" id="bpm" type="number" inputmode="numeric" min="60" max="220" step="1" value="120"></div>
-<div class="field"><label for="difficulty">DIFFICULTÉ</label><select class="input" id="difficulty"><option value="easy">Détente</option><option value="normal" selected>Classique</option><option value="hard">Expert</option></select></div>
-</div>
-<button class="btn secondary" id="tapTempoBtn" style="width:100%;margin-top:9px">TAPER LE TEMPO · 4 TAPS</button>
-<button class="btn ghost" id="audioToggle" type="button" aria-pressed="false" style="width:100%;margin-top:9px">♫ SONS DE JEU · COUPÉS</button>
-<p class="help" id="tempoStatus">Tape quatre fois en rythme pour estimer le BPM, puis ajuste-le si besoin.</p>
-<p class="help">Fichier audio importé : le jeu analyse le son, détecte les attaques, les maintiens et estime automatiquement le BPM. YouTube : le lecteur intégré ne donne pas accès au son brut ; le tempo reste indicatif et peut être corrigé avec les 4 taps.</p>
-<div class="play-layout"><button class="btn" id="startBtn" disabled>▶ LANCER LA PARTIE</button><button class="btn secondary" id="pauseBtn" disabled>Ⅱ PAUSE</button></div>
-</section>
-<section class="panel">
-<div class="section-head"><div class="section-title">03 · À toi de jouer</div><span class="pill" id="gameState">EN ATTENTE</span></div>
-<div class="vibe-row"><div><b><span class="vibe-dot"></span><span id="vibeName">AMBIANCE COSMIQUE</span></b><br><small id="vibeHint">Style visuel personnalisé selon ton morceau</small></div><span class="pill">AUTO VIBE</span></div>
-<div class="stats"><div class="stat"><b id="score">0</b><small>SCORE</small></div><div class="stat"><b id="combo">0</b><small>COMBO</small></div><div class="stat"><b id="accuracy">100%</b><small>PRÉCISION</small></div><div class="stat"><b id="best">0</b><small>RECORD</small></div></div><div class="life-status" id="lifeStatus" aria-live="polite">VIES · ♥ ♥ ♥</div>
-<div class="stage" id="stage" data-vibe="cosmic">
-<div class="lanes"><div class="lane"></div><div class="lane"></div><div class="lane"></div><div class="lane"></div></div>
-<div class="hitline"></div><div class="tiles" id="tiles"></div>
-<div class="hitgrid" id="hitgrid"><button data-lane="0" aria-label="Voie 1"></button><button data-lane="1" aria-label="Voie 2"></button><button data-lane="2" aria-label="Voie 3"></button><button data-lane="3" aria-label="Voie 4"></button></div>
-<div class="keyhint"><span>D</span><span>F</span><span>J</span><span>K</span></div>
-<div class="overlay" id="overlay"><div class="overlay-box"><div class="overlay-icon">🎹</div><h2>Prêt à jouer ?</h2><p>Sélectionne un morceau, puis lance la partie. Tape les tuiles lorsqu'elles atteignent la ligne lumineuse. Pour une tuile longue, garde le doigt ou la touche enfoncé jusqu'à la fin.</p></div></div>
-</div>
-<div class="feedback" id="feedback">En attente de ton morceau…</div>
-<div class="game-controls"><button class="btn secondary" id="restartBtn" disabled>↻ RECOMMENCER</button><button class="btn ghost" id="stopBtn" disabled>■ ARRÊTER</button></div>
-<p class="game-note">iPhone : touche une colonne et garde le doigt appuyé sur les tuiles longues jusqu'à leur fin. Clavier : D · F · J · K (maintenir puis relâcher). Les tuiles longues sont proportionnelles à la durée des sons détectés. Les quatre voies correspondent aux basses, bas-médiums, hauts-médiums et aigus analysés dans le morceau. Tu disposes de trois vies : une tuile ratée ou un maintien interrompu te coûte une vie, et une pression dans une voie vide est ignorée. Avec un fichier audio importé, une partition est d’abord calculée à partir des attaques réelles dans les basses, médiums et aigus : les tuiles sont ensuite envoyées en avance pour arriver sur ces sons, avec des doubles notes sur les accents simultanés. Aucun instrument synthétique ne se superpose. Le mode YouTube conserve le gameplay au BPM choisi.</p>
-</section>
-<footer class="bottom">MUSIC TILES · Fait pour jouer · Les vidéos restent hébergées et diffusées par YouTube.<br>Certains contenus peuvent refuser la lecture intégrée selon les restrictions de leur propriétaire.</footer>
-</main>
-<script>
-'use strict';
-const $=id=>document.getElementById(id);
-const KEY='musicTilesYouTubeKeyV1',BEST='musicTilesBestV2',BPM_KEY='musicTilesBpmV1',DIFF_KEY='musicTilesDifficultyV1';
-let yt=null,ytReady=false,videoId='',videoTitle='',videoThumb='',localAudioMode=false,localAudioUrl='',audioSourceNode=null,analyser=null,frequencyData=null,lastAudioHit=0,energyFloor=0,energyPeak=0,running=false,paused=false,raf=0,lastFrame=0,lastSpawn=0,tiles=[],score=0,combo=0,hits=0,misses=0,lives=3,beat=0,spawnEvery=500,travelMs=1450,spawnTimer=0;
-let currentVibe='cosmic',vibeLabel='Ambiance cosmique',vibeHint='Palette néon par défaut';
-let songTempoBpm=112,tempoSource='estimation de style',tempoUserOverride=false;
-let waitingForPlayback=false,audioCtx=null,lastScheduledBeat=-1,gameStartMediaTime=0,beatOffset=0,tapTimes=[],tapMediaTimes=[],youtubeBeatPhase=0,soundEnabled=false;
-let audioChart=[],audioChartGroups=[],audioChartCursor=0,audioChartReady=false,audioChartTravel=1.5,audioAnalysisToken=0,heldLanes=new Set(),gameRunToken=0;
-let audioLaneProfiles=[],audioFingerprint=0,lastClockMedia=null,lastClockPerf=0;
-function getMediaTime(){try{if(localAudioMode)return Math.max(0,Number($('localAudio').currentTime)||0);return ytReady&&yt?Math.max(0,Number(yt.getCurrentTime())||0):0}catch(error){return 0}}
-$('audioFile').addEventListener('change',async()=>{
- const file=$('audioFile').files?.[0];if(!file)return;
- if(!file.type.startsWith('audio/')){$('audioStatus').textContent='Ce fichier ne semble pas être un fichier audio.';return}
- const token=++audioAnalysisToken;
- if(running||paused||waitingForPlayback)endGame('Nouveau morceau chargé');
- if(ytReady&&yt)yt.pauseVideo();
- if(localAudioUrl)URL.revokeObjectURL(localAudioUrl);
- localAudioUrl=URL.createObjectURL(file);localAudioMode=true;audioChart=[];audioChartCursor=0;audioChartReady=false;
- const audio=$('localAudio');audio.src=localAudioUrl;audio.load();
- videoTitle=file.name.replace(/\\.[^.]+$/,'');videoId='local:'+file.name;videoThumb='';
- songArrangement=makeArrangement(videoTitle,videoId,detectVibe(videoTitle));applyVibe(detectVibe(videoTitle));
- $('selected').hidden=false;$('selectedThumb').style.display='none';$('selectedTitle').textContent=videoTitle;
- $('startBtn').disabled=true;$('restartBtn').disabled=true;
- $('audioStatus').textContent='Analyse du morceau en cours… détection des attaques dans quatre bandes de fréquences.';
- status('Analyse audio : création de la partition…');
- try{
-  if(!audioCtx)audioCtx=new (window.AudioContext||window.webkitAudioContext)();
-  const decoded=await audioCtx.decodeAudioData(await file.arrayBuffer());
-  if(token!==audioAnalysisToken)return;
-  const Offline=window.OfflineAudioContext||window.webkitOfflineAudioContext;
-  if(!Offline)throw new Error('Analyse hors ligne non prise en charge par ce navigateur.');
-  const analysisRate=Math.min(22050,decoded.sampleRate);
-  const offline=new Offline(4,Math.ceil(decoded.duration*analysisRate),analysisRate);
-  const source=offline.createBufferSource();source.buffer=decoded;
-  const merger=offline.createChannelMerger(4);
-  const filters=[
-   {type:'lowpass',frequency:170,q:.72},
-   {type:'bandpass',frequency:420,q:.72},
-   {type:'bandpass',frequency:1450,q:.72},
-   {type:'highpass',frequency:3600,q:.72}
-  ];
-  filters.forEach((spec,index)=>{
-   const filter=offline.createBiquadFilter();filter.type=spec.type;filter.frequency.value=spec.frequency;filter.Q.value=spec.q;
-   source.connect(filter);filter.connect(merger,0,index);
-  });
-  merger.connect(offline.destination);source.start(0);
-  const bands=await offline.startRendering();
-  if(token!==audioAnalysisToken)return;
-  const channels=Array.from({length:4},(_,i)=>bands.getChannelData(i));
-  const sampleRate=bands.sampleRate,windowSize=Math.max(512,Math.floor(sampleRate*.032)),hop=Math.max(256,Math.floor(sampleRate*.020));
-  const fluxes=Array.from({length:4},()=>[]);
-  for(let start=0;start+windowSize<bands.length;start+=hop){
-   for(let band=0;band<4;band++){
-    const data=channels[band];let sum=0;
-    for(let k=0;k<windowSize;k+=2){const v=data[start+k];sum+=v*v}
-    const level=Math.sqrt(sum/(windowSize/2));
-    const rows=fluxes[band],previous=rows.length?rows[rows.length-1].level:0;
-    rows.push({time:start/sampleRate,level,flux:Math.max(0,level-previous)});
-   }
-  }
-  // Profil spectral par section : chaque morceau obtient sa propre cartographie des voies.
-  const segmentCount=8,segmentLength=decoded.duration/segmentCount;
-  audioLaneProfiles=Array.from({length:segmentCount},(_,segment)=>{
-   const from=segment*segmentLength,to=(segment+1)*segmentLength;
-   const strengths=fluxes.map(rows=>{
-    let sum=0,count=0;
-    for(const row of rows)if(row.time>=from&&row.time<to){sum+=row.flux;count++;}
-    return count?sum/count:0;
-   });
-   const ranked=[0,1,2,3].sort((a,b)=>strengths[b]-strengths[a]||a-b);
-   const scale=Math.max(...strengths,.000001);
-   const signature=strengths.map(value=>Math.round(value/scale*100)).join("-");
-   const rotation=hashText(signature+"|"+segment)%4;
-   const laneMap=[];
-   ranked.forEach((band,rank)=>{laneMap[band]=(rank+rotation)%4;});
-   return laneMap;
-  });
-  audioFingerprint=hashText(audioLaneProfiles.map(map=>map.join("")).join("|")+"|"+Math.round(decoded.duration));
-  const candidates=[];
-  for(let band=0;band<4;band++){
-   const rows=fluxes[band],positive=rows.map(row=>row.flux).filter(value=>value>0).sort((a,b)=>a-b);
-   if(!positive.length)continue;
-   const quantile=p=>positive[Math.min(positive.length-1,Math.floor((positive.length-1)*p))];
-   const globalThreshold=Math.max(quantile(.62)*.92,quantile(.86)*.24,.000075);
-   let lastPeak=-1;
-   for(let i=2;i<rows.length-2;i++){
-    const row=rows[i],localMax=row.flux>=rows[i-1].flux&&row.flux>rows[i+1].flux;
-    const history=rows.slice(Math.max(0,i-36),i).map(item=>item.flux).sort((a,b)=>a-b);
-    const localFloor=history.length?history[Math.floor(history.length*.55)]:0;
-    const threshold=Math.max(globalThreshold,localFloor*2.15,.000075);
-    const prominence=row.flux-Math.max(rows[i-2].flux,rows[i+2].flux)*.28;
-    if(localMax&&row.flux>threshold&&prominence>threshold*.30&&row.time-lastPeak>=.052){
-     candidates.push({time:row.time,band,flux:row.flux});lastPeak=row.time;
-    }
-   }
-  }
-  candidates.sort((a,b)=>a.time-b.time||b.flux-a.flux);
-  const groups=[];
-  for(const candidate of candidates){
-   const last=groups[groups.length-1];
-   if(last&&candidate.time-last.time<=.055){
-    if(!last.items.some(item=>item.band===candidate.band))last.items.push(candidate);
-   }else groups.push({time:candidate.time,items:[candidate]});
-  }
-  audioChartGroups=groups.map(group=>({time:group.time,items:group.items.sort((a,b)=>b.flux-a.flux)}));
-  for(const group of audioChartGroups)for(const event of group.items){
-   const rows=fluxes[event.band],index=rows.findIndex(row=>row.time>=event.time);
-   const peak=rows[Math.max(0,index)]?.level||0;
-   const history=rows.slice(Math.max(0,index-24),Math.max(0,index-2)).map(row=>row.level).sort((a,b)=>a-b);
-   const baseline=history.length?history[Math.floor(history.length*.5)]:0;
-   const threshold=Math.max(baseline+(peak-baseline)*.32,peak*.20,.00012);
-   let end=event.time,quietFrames=0;
-   for(let j=Math.max(0,index+1);j<rows.length&&rows[j].time<event.time+1.65;j++){
-    if(rows[j].level<threshold)quietFrames++;else quietFrames=0;
-    if(quietFrames>=5){end=rows[Math.max(index,j-4)].time;break}
-    end=rows[j].time;
-   }
-   const measured=end-event.time;
-   event.duration=measured>=.30?Math.min(1.65,Math.max(.58,measured)):0;
-  }
-  buildAudioChart();
-  const detectedBpm=estimateChartTempo(audioChartGroups);
-  const applyTempo=$('applyDetectedBpm');
-  if(detectedBpm){
-   songTempoBpm=detectedBpm;$('bpm').value=String(detectedBpm);storageSet(BPM_KEY,detectedBpm);tempoSource='détecté dans le fichier audio';
-   applyTempo.hidden=true;applyTempo.dataset.bpm=String(detectedBpm);
-   $('tempoStatus').textContent='Tempo détecté et appliqué automatiquement : '+detectedBpm+' BPM. Tu peux le corriger si nécessaire.';
-  }else{applyTempo.hidden=true;delete applyTempo.dataset.bpm;$('tempoStatus').textContent='Tempo non déterminé avec assez de confiance : règle-le manuellement ou utilise les 4 taps.';}
-  audioChartCursor=0;audioChartReady=true;
-  const bpm=Math.max(60,Math.min(220,Number($('bpm').value)||120));audioChartTravel=(60000/bpm*3)/1000;
-  const minutes=Math.floor(decoded.duration/60),seconds=Math.round(decoded.duration%60).toString().padStart(2,'0');
-  const holdCount=audioChart.filter(event=>event.duration>.20).length,chordCount=audioChart.filter(event=>event.accent).length;
-  const roleCounts={bass:audioChart.filter(event=>event.role==='bass').length,impact:audioChart.filter(event=>event.role==='impact').length,melody:audioChart.filter(event=>event.role==='melody').length,texture:audioChart.filter(event=>event.role==='texture').length};
-  $('audioStatus').textContent='Partition analysée · '+audioChart.length+' notes · '+holdCount+' longues à maintenir · '+chordCount+' accords · '+roleCounts.bass+' graves · '+roleCounts.impact+' impacts · '+roleCounts.melody+' mélodies · '+roleCounts.texture+' textures · '+minutes+':'+seconds+' · signature '+audioFingerprint.toString(16).slice(0,5)+'.';
-  $('startBtn').disabled=false;$('restartBtn').disabled=false;
-  status('Morceau analysé : '+audioChart.length+' notes synchronisées sont prêtes.');
- }catch(error){
-  if(token!==audioAnalysisToken)return;
-  audioChartReady=false;$('audioStatus').textContent='Analyse impossible : '+error.message;
-  status('Impossible de préparer la partition audio. Essaie un fichier MP3, WAV ou M4A.');
- }
-});
-function setupAudioAnalysis(){
- try{
-  if(!audioCtx)audioCtx=new (window.AudioContext||window.webkitAudioContext)();
-  if(!audioSourceNode){audioSourceNode=audioCtx.createMediaElementSource($('localAudio'));analyser=audioCtx.createAnalyser();analyser.fftSize=1024;analyser.smoothingTimeConstant=.68;frequencyData=new Uint8Array(analyser.frequencyBinCount);audioSourceNode.connect(analyser);analyser.connect(audioCtx.destination);}
-  if(audioCtx.state==='suspended')audioCtx.resume();
-  return true;
- }catch(error){$('audioStatus').textContent='Analyse audio indisponible sur ce navigateur. Essaie Safari à jour.';return false}
-}
-function estimateChartTempo(groups){
- const times=groups.map(group=>group.time).filter(Number.isFinite).sort((a,b)=>a-b);
- const intervals=[];
- for(let i=1;i<times.length;i++){const gap=times[i]-times[i-1];if(gap>=.24&&gap<=1.6)intervals.push(gap);}
- if(intervals.length<8)return null;
- let best={bpm:0,score:0};
- for(let bpm=70;bpm<=180;bpm++){
-  let score=0;
-  for(const gap of intervals){
-   const beats=gap*bpm/60,nearest=Math.max(1,Math.round(beats)),error=Math.abs(beats-nearest);
-   if(error<.13)score+=(1-error/.13);
-  }
-  // Prefer a stable middle tempo when half/double-time candidates are nearly tied.
-  const adjusted=score-Math.abs(bpm-112)*.0015;
-  if(adjusted>best.score)best={bpm,score:adjusted};
- }
- return best.score>=intervals.length*.22?best.bpm:null;
-}
-function buildAudioChart(){
- const difficulty=$('difficulty').value,maxChord=difficulty==='easy'?1:difficulty==='hard'?3:2;
- // Ne supprime plus des groupes entiers lorsqu'ils sont rapprochés : les doubles croches et les fills rapides restent jouables.
- const minEventGap=difficulty==='easy'?.092:difficulty==='hard'?.038:.058;
- audioChart=[];
- for(const group of audioChartGroups){
-  const chosen=group.items.slice().sort((a,b)=>b.flux-a.flux).slice(0,maxChord);
-  const usedLanes=new Set();
-  chosen.forEach((event,index)=>{
-   const duration=Math.min(difficulty==='hard'?1.35:difficulty==='normal'?1.05:.75,event.duration||0);
-   const role=event.band===0?'bass':event.band===1?(duration<.18?'impact':'bass'):event.band===2?(duration<.16?'impact':'melody'):(duration<.18?'impact':'texture');
-   const segment=Math.min(7,Math.max(0,Math.floor(group.time/Math.max(.001,($('localAudio').duration||1)/8))));
-   const profile=audioLaneProfiles[segment]||[0,1,2,3];
-   let lane=profile[event.band]??event.band;
-   const intensity=event.flux/(Math.max(.000001,...group.items.map(item=>item.flux)));
-   if(intensity>.82&&group.items.length===1)lane=(lane+(audioFingerprint%3===0?1:audioFingerprint%3===1?3:0))%4;
-   while(usedLanes.has(lane))lane=(lane+1)%4;
-   usedLanes.add(lane);
-   audioChart.push({time:group.time,lane,accent:index>0,duration,role,sourceBand:event.band,velocity:Math.min(1,event.flux/(Math.max(.000001,...group.items.map(item=>item.flux))))});
-  });
- }
- audioChart.sort((a,b)=>a.time-b.time||a.lane-b.lane);
- // Empêche seulement les doublons impossibles dans une même voie ; les autres subdivisions sont conservées.
- for(let lane=0;lane<4;lane++){
-  const laneEvents=audioChart.filter(event=>event.lane===lane);
-  for(let i=0;i<laneEvents.length-1;i++){
-   const gap=laneEvents[i+1].time-laneEvents[i].time;
-   laneEvents[i].duration=Math.min(laneEvents[i].duration,Math.max(0,gap-.075));
-  }
- }
- // Filtrage temporel final par voie, sans supprimer les événements des autres voies.
- const lastByLane=[-10,-10,-10,-10];
- audioChart=audioChart.filter(event=>{
-  if(event.time-lastByLane[event.lane]<minEventGap)return false;
-  lastByLane[event.lane]=event.time;return true;
- });
-}
-function detectAudioBeat(){
- if(!localAudioMode||!audioChartReady)return;
- const mediaNow=getMediaTime(),travel=audioChartTravel;
- while(audioChartCursor<audioChart.length&&audioChart[audioChartCursor].time-travel<=mediaNow){
-  const event=audioChart[audioChartCursor++];
-  // Si iOS suspend temporairement les frames, ne recrée pas une tuile déjà arrivée au hit-line.
-  if(event.time<mediaNow-.075)continue;
-  spawn(beat++,event.time-travel,event.lane,event.duration,event.accent,event.role);
- }
-}
-function storageGet(name){try{return localStorage.getItem(name)||''}catch(error){return ''}}
-function storageSet(name,value){try{localStorage.setItem(name,String(value));return true}catch(error){return false}}
-function storageRemove(name){try{localStorage.removeItem(name);return true}catch(error){return false}}
-const BEST_SCORE=Number(storageGet(BEST)||storageGet('musicTilesBestV1')||0);
-$('best').textContent=BEST_SCORE.toLocaleString('fr-FR');
-$('apiKey').value=storageGet(KEY);
-const savedBpm=Number(storageGet(BPM_KEY));if(savedBpm>=60&&savedBpm<=220)$('bpm').value=String(savedBpm);
-const savedDifficulty=storageGet(DIFF_KEY);if(['easy','normal','hard'].includes(savedDifficulty))$('difficulty').value=savedDifficulty;
-function applyYouTubeTempo(value,source='réglage manuel'){
- const bpm=Math.max(60,Math.min(220,Math.round(Number(value)||120)));
- $('bpm').value=String(bpm);songTempoBpm=bpm;tempoSource=source;tempoUserOverride=true;storageSet(BPM_KEY,bpm);
- if(running&&!localAudioMode){
-  const now=getMediaTime(),beatSeconds=60/bpm,nearest=Math.round((now-beatOffset)/beatSeconds);
-  beatOffset=now-nearest*beatSeconds;lastScheduledBeat=nearest;clearTiles();
-  $('feedback').textContent='Tempo ajusté · synchronisation recalée';
- }else if(!localAudioMode){youtubeBeatPhase=((youtubeBeatPhase%(60/bpm))+(60/bpm))%(60/bpm);}
+      <div class="home-grid">
+        <div class="home-browse">
+          <form class="search-form" id="searchForm" autocomplete="off">
+            <label class="sr-only" for="searchInput">Rechercher un titre, un artiste ou coller un lien YouTube</label>
+            <input
+              id="searchInput"
+              class="search-input"
+              type="search"
+              enterkeyhint="search"
+              placeholder="Titre, artiste ou lien YouTube"
+              spellcheck="false"
+            >
+            <button class="btn-search" id="searchBtn" type="submit" aria-label="Rechercher">
+              <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="11" cy="11" r="7"></circle>
+                <line x1="20" y1="20" x2="16.2" y2="16.2"></line>
+              </svg>
+            </button>
+          </form>
 
- $('tempoStatus').textContent='Tempo YouTube : '+bpm+' BPM · '+source+'.';
-}
-$('bpm').addEventListener('change',()=>applyYouTubeTempo($('bpm').value,'réglage manuel'));
-$('difficulty').addEventListener('change',()=>{storageSet(DIFF_KEY,$('difficulty').value);if(localAudioMode&&audioChartReady){buildAudioChart();$('audioStatus').textContent='Difficulté modifiée · '+audioChart.length+' notes dans la partition.';}});
-$('audioToggle').addEventListener('click',()=>{soundEnabled=!soundEnabled;$('audioToggle').textContent=soundEnabled?'♫ SONS DE JEU · ACTIVÉS':'♫ SONS DE JEU · COUPÉS';$('audioToggle').setAttribute('aria-pressed',String(soundEnabled));$('feedback').textContent=soundEnabled?'Sons de jeu activés':'Sons de jeu coupés'});
-function status(s){$('status').textContent=s}
-function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
-function key(){return storageGet(KEY)}
-$('saveKey').addEventListener('click',()=>{const k=$('apiKey').value.trim();if(!k){status('Colle ta clé API avant de l’enregistrer.');return}if(storageSet(KEY,k))status('Clé enregistrée sur cet appareil. Tu peux rechercher.');else status('Stockage indisponible : autorise le stockage du site dans Safari.');});
-$('forgetKey').addEventListener('click',()=>{storageRemove(KEY);$('apiKey').value='';status('Clé supprimée de ce navigateur.');});
-async function search(){
- const q=$('query').value.trim();if(!q){status('Saisis un titre ou un artiste.');$('query').focus();return}
- if(!key()){$('settings').open=true;status('Ajoute ta clé API dans les réglages pour rechercher.');return}
- const btn=$('searchBtn');btn.disabled=true;btn.textContent='…';$('results').replaceChildren();status('Recherche YouTube en cours…');
- try{
-  const u=new URL('https://youtube.googleapis.com/youtube/v3/search');
-  u.search=new URLSearchParams({part:'snippet',q,type:'video',maxResults:'12',videoEmbeddable:'true',videoSyndicated:'true',safeSearch:'moderate',relevanceLanguage:'fr',key:key()}).toString();
-  const controller=new AbortController();const timeout=setTimeout(()=>controller.abort(),12000);let response,data;try{response=await fetch(u.toString(),{signal:controller.signal});data=await response.json()}finally{clearTimeout(timeout)}
-  if(!response.ok){const reason=data.error?.errors?.[0]?.reason;throw new Error(reason==='quotaExceeded'?'Quota de recherche YouTube atteint pour aujourd’hui':data.error?.message||'Erreur '+response.status)}
-  const items=(data.items||[]).filter(x=>x.id&&x.id.videoId&&x.snippet);
-  if(!items.length){status('Aucun résultat disponible. Essaie une autre recherche.');return}
-  status(items.length+' morceaux trouvés. Choisis celui que tu veux jouer.');
-  for(const item of items){
-   const sn=item.snippet,id=item.id.videoId,thumb=sn.thumbnails?.high?.url||sn.thumbnails?.medium?.url||sn.thumbnails?.default?.url||'';
-   const card=document.createElement('article');card.className='result';
-   const img=document.createElement('img');img.src=thumb;img.alt='Miniature de '+sn.title;img.loading='lazy';img.referrerPolicy='strict-origin-when-cross-origin';
-   const info=document.createElement('div'),title=document.createElement('div'),channel=document.createElement('div'),actions=document.createElement('div'),choose=document.createElement('button');
-   title.className='result-title';title.textContent=sn.title;channel.className='result-channel';channel.textContent=sn.channelTitle||'YouTube';actions.className='result-actions';choose.className='btn small';choose.textContent='CHOISIR ▶';choose.addEventListener('click',()=>selectVideo(id,sn.title,thumb));
-   actions.append(choose);info.append(title,channel,actions);card.append(img,info);$('results').append(card);
-  }
- }catch(err){status(err.name==='AbortError'?'La recherche prend trop de temps. Vérifie ta connexion puis réessaie.':'Recherche impossible : '+err.message+'. Vérifie la clé, ses restrictions ou le quota.')}
- finally{btn.disabled=false;btn.textContent='CHERCHER'}
-}
-$('searchBtn').addEventListener('click',search);$('query').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();search()}});
-$('applyDetectedBpm').addEventListener('click',()=>{
- const bpm=Number($('applyDetectedBpm').dataset.bpm);
- if(!Number.isFinite(bpm)||bpm<60||bpm>220)return;
- $('bpm').value=String(bpm);storageSet(BPM_KEY,bpm);
- $('tempoStatus').textContent='Tempo indicatif appliqué : '+bpm+' BPM. Tu peux encore le modifier.';
- $('applyDetectedBpm').hidden=true;
-});
-$('tapTempoBtn').addEventListener('click',()=>{
- const now=performance.now(),mediaNow=getMediaTime();
- if(tapTimes.length&&now-tapTimes[tapTimes.length-1]>2200){tapTimes=[];tapMediaTimes=[];}
- tapTimes.push(now);tapMediaTimes.push(mediaNow);
- $('tempoStatus').textContent='Tap '+tapTimes.length+'/4 — tape sur les temps pendant la lecture YouTube.';
- if(tapTimes.length===4){
-  const gaps=tapMediaTimes.slice(1).map((t,i)=>t-tapMediaTimes[i]).filter(g=>g>.25&&g<1.5).sort((a,b)=>a-b);
-  if(gaps.length>=2){
-   const interval=gaps.length>=3?(gaps[1]+gaps[2])/2:gaps.reduce((a,b)=>a+b,0)/gaps.length;
-   const bpm=Math.max(60,Math.min(220,Math.round(60/interval)));
-   const beatSeconds=60/bpm,phases=tapMediaTimes.map(t=>((t%beatSeconds)+beatSeconds)%beatSeconds).sort((a,b)=>a-b);
-   youtubeBeatPhase=phases[Math.floor(phases.length/2)];
-   applyYouTubeTempo(bpm,'calibré sur 4 taps YouTube');
-   $('tempoStatus').textContent='Synchronisation calibrée · '+bpm+' BPM · phase audio estimée. Lance la partie pour conserver ce calage.';
-  }else $('tempoStatus').textContent='Taps trop rapprochés ou lecture arrêtée. Recommence pendant la lecture.';
-  tapTimes=[];tapMediaTimes=[];
- }
-});
-function detectVibe(title){
- const s=(title||'').toLowerCase();
- const rules=[
-  ['electro',/(edm|electro|electronic|techno|house|dance|trance|dubstep|dnb|drum and bass|remix|club|dj set|hardstyle)/],
-  ['rap',/(rap|hip.?hop|trap|drill|freestyle|booba|nekfeu|orelsan|jul|ninho|gazo|werenoi|sch|damso|laylow)/],
-  ['rock',/(rock|metal|punk|guitar|live band|nirvana|metallica|ac.?dc|linkin park|indochine|queen)/],
-  ['pop',/(pop|k.?pop|pop music|dance pop|taylor swift|dua lipa|ariana|billie eilish|miley|olivia rodrigo)/],
-  ['chill',/(acoustic|lofi|lo-fi|chill|relax|jazz|piano|classical|classique|ambient|instrumental|unplugged)/]
- ];
- for(const [v,re] of rules)if(re.test(s))return v;
- return 'cosmic';
-}
-const vibeInfo={
- electro:['ÉLECTRO / CLUB','Impacts géométriques et néons électriques'],
- rap:['URBAN / RAP','Tuiles angulaires et motifs syncopés'],
- rock:['ROCK / ÉNERGIE','Formes tranchantes et couleurs incandescentes'],
- pop:['POP / COLORÉ','Tuiles arrondies et palette pop lumineuse'],
- chill:['CHILL / DOUX','Formes douces et ambiance aquatique'],
- cosmic:['COSMIC / MIX','Palette néon polyvalente']
-};
-function hashText(value){
- let hash=2166136261;for(let i=0;i<value.length;i++){hash^=value.charCodeAt(i);hash=Math.imul(hash,16777619)}
- return hash>>>0;
-}
-let songArrangement=null;
-function makeArrangement(title,id,vibe){
- const seed=hashText(String(title)+'|'+String(id));
- const scales=[[0,2,4,7,9],[0,2,3,7,9],[0,3,5,7,10],[0,2,5,7,9]];
- const scale=scales[seed%scales.length],root=40+(seed%13);
- const progressions=[[0,3,4,2],[0,4,2,3],[0,2,3,4],[0,3,1,4]];
- const progression=progressions[(seed>>>4)%progressions.length];
- const motifs=[
-  [0,2,4,2,1,3,4,3],[0,3,2,4,2,1,3,2],
-  [4,2,1,3,0,2,3,1],[0,1,3,4,3,2,1,2]
- ];
- return {seed,root,scale,progression,motif:motifs[(seed>>>8)%motifs.length],vibe};
-}
-function midiHz(note){return 440*Math.pow(2,(note-69)/12)}
-function envelopeTone(freq,when,duration,volume,type='sine',endFreq=null){
- if(!audioCtx||!soundEnabled)return;
- const osc=audioCtx.createOscillator(),gain=audioCtx.createGain(),filter=audioCtx.createBiquadFilter();
- osc.type=type;osc.frequency.setValueAtTime(freq,when);
- if(endFreq)osc.frequency.exponentialRampToValueAtTime(Math.max(20,endFreq),when+Math.min(.16,duration));
- filter.type='lowpass';filter.frequency.value=songArrangement?.vibe==='chill'?1500:5200;
- gain.gain.setValueAtTime(.0001,when);gain.gain.exponentialRampToValueAtTime(volume,when+.012);
- gain.gain.exponentialRampToValueAtTime(.0001,when+duration);
- osc.connect(filter);filter.connect(gain);gain.connect(audioCtx.destination);
- osc.start(when);osc.stop(when+duration+.025);
-}
-function kick(when){
- envelopeTone(115,when,.2,.22,'sine',42);
-}
-function hat(when,volume=.035){
- if(!audioCtx||!soundEnabled)return;
- const length=Math.floor(audioCtx.sampleRate*.055),buffer=audioCtx.createBuffer(1,length,audioCtx.sampleRate),data=buffer.getChannelData(0);
- for(let i=0;i<length;i++)data[i]=(Math.random()*2-1)*(1-i/length);
- const source=audioCtx.createBufferSource(),filter=audioCtx.createBiquadFilter(),gain=audioCtx.createGain();
- source.buffer=buffer;filter.type='highpass';filter.frequency.value=6500;
- gain.gain.setValueAtTime(volume,when);gain.gain.exponentialRampToValueAtTime(.0001,when+.05);
- source.connect(filter);filter.connect(gain);gain.connect(audioCtx.destination);source.start(when);source.stop(when+.06);
-}
-let lastSongSection=-1;
-function getSongSection(mediaTime){
- let duration=0;try{duration=localAudioMode?Number($('localAudio').duration)||0:(ytReady&&yt?Number(yt.getDuration())||0:0)}catch(error){}
- const progress=duration>0?Math.max(0,Math.min(.999,mediaTime/duration)):((Math.floor(mediaTime*2)%64)/64);
- const index=progress<.18?0:progress<.42?1:progress<.78?2:3;
- return [{name:'INTRO',energy:.68},{name:'MONTÉE',energy:.92},{name:'DROP',energy:1.28},{name:'OUTRO',energy:.78}][index]&&{index,name:['INTRO','MONTÉE','DROP','OUTRO'][index],energy:[.68,.92,1.28,.78][index]};
-}
-function playBackingBeat(index,mediaTime){
- if(!audioCtx||!soundEnabled||!songArrangement)return;
- if(audioCtx.state==='suspended')audioCtx.resume();
- const a=songArrangement,when=audioCtx.currentTime+.025,section=getSongSection(mediaTime),energy=section.energy;
- const step=index%16,bar=Math.floor(index/4),chord=a.progression[(bar+section.index)%a.progression.length];
- const bassDegree=a.scale[(chord+((step%4===2)?2:0))%a.scale.length];
- const bass=midiHz(a.root-12+bassDegree);
- kick(when);
- envelopeTone(bass,when,.28,.105*energy,'triangle',bass*.94);
- hat(when+.01,step%2===0?.028*energy:.018*energy);
- if(step%4===2)hat(when+.015,.045*energy);
- if(section.index>=2&&step%4===3)hat(when+.02,.052*energy);
- if(step%4===0){
-  const chordNotes=[0,2,4].map(n=>midiHz(a.root+12+a.scale[(chord+n)%a.scale.length]));
-  chordNotes.forEach(hz=>envelopeTone(hz,when+.015,.72,.025*energy,'sine'));
- }
- if(step%2===0||(section.index===2&&step%4===3)){
-  const degree=a.scale[a.motif[(index/2)%a.motif.length|0]];
-  const lead=midiHz(a.root+24+degree);
-  envelopeTone(lead,when+.025,.19,.045*energy,a.vibe==='rock'?'sawtooth':'triangle',lead*(section.index===2?1.035:1.012));
- }
- if(section.index===2&&step===15){
-  [0,2,4].forEach(n=>envelopeTone(midiHz(a.root+24+a.scale[(chord+n)%a.scale.length]),when+.035,.38,.04,'sawtooth'));
- }
-}
-function applyVibe(vibe){
- currentVibe=vibeInfo[vibe]?vibe:'cosmic';
- $('stage').dataset.vibe=currentVibe;
- $('vibeName').textContent=vibeInfo[currentVibe][0];
- $('vibeHint').textContent=vibeInfo[currentVibe][1];
-}
-async function refineVibeFromYouTube(id,title){
- try{
-  const u=new URL('https://youtube.googleapis.com/youtube/v3/videos');
-  u.search=new URLSearchParams({part:'snippet',id,key:key()}).toString();
-  const response=await fetch(u.toString());if(!response.ok)return;
-  const data=await response.json();const snippet=data.items?.[0]?.snippet;if(!snippet)return;
-  const metadata=[title,snippet.title,snippet.channelTitle,(snippet.tags||[]).join(' '),(snippet.description||'').slice(0,900)].join(' ');
-  if(videoId===id){applyVibe(detectVibe(metadata));songArrangement=makeArrangement(title,id,currentVibe);const bpmMatch=metadata.match(/(\d{2,3})\s*(?:BPM|beats?\s*per\s*minute)\b/i);const explicitBpm=bpmMatch?Number(bpmMatch[1]):0;const styleTempo={electro:128,rap:92,rock:122,pop:118,chill:84,cosmic:110};if(!tempoUserOverride){songTempoBpm=explicitBpm>=60&&explicitBpm<=200?explicitBpm:styleTempo[currentVibe]||110;tempoSource=explicitBpm>=60&&explicitBpm<=200?'BPM indiqué dans les métadonnées':'tempo de départ estimé par style';$('bpm').value=String(songTempoBpm);storageSet(BPM_KEY,songTempoBpm);}$('vibeHint').textContent='Tempo '+songTempoBpm+' BPM · '+tempoSource+' · Tiles longues incluses';}
- }catch(error){/* Keep the first title-based theme if metadata is unavailable. */}
-}
-function selectVideo(id,title,thumb){
- audioAnalysisToken++;audioChartReady=false;audioChartGroups=[];audioChart=[];audioLaneProfiles=[];audioFingerprint=0;
- if(running||paused||waitingForPlayback)endGame('Morceau changé');
- if(localAudioMode){$('localAudio').pause();localAudioMode=false;}videoId=id;videoTitle=title;videoThumb=thumb;tempoUserOverride=false;$('selectedThumb').style.display='block';
- applyVibe(detectVibe(title));
- songArrangement=makeArrangement(title,id,currentVibe);
- const styleTempo={electro:128,rap:92,rock:122,pop:118,chill:84,cosmic:110};songTempoBpm=styleTempo[currentVibe]||110;tempoSource='tempo de départ estimé par style';$('bpm').value=String(songTempoBpm);storageSet(BPM_KEY,songTempoBpm);
- $('vibeHint').textContent='Tempo '+songTempoBpm+' BPM · '+tempoSource+' · Tiles longues incluses';
- refineVibeFromYouTube(id,title);
- $('selected').hidden=false;$('selectedThumb').src=thumb;$('selectedThumb').alt='';$('selectedTitle').textContent=title;
- $('startBtn').disabled=!ytReady;$('restartBtn').disabled=false;
- if(ytReady){yt.cueVideoById({videoId:id});$('player').setAttribute('aria-label','Lecteur YouTube pour '+title);status('Morceau sélectionné. Appuie sur LANCER LA PARTIE.');showOverlay('🎧','Ton morceau est prêt','Appuie sur LANCER LA PARTIE pour lancer la vidéo et le jeu ensemble.')}
- else{status('Le lecteur YouTube se charge. Patiente quelques secondes.')}
-}
-window.onYouTubeIframeAPIReady=()=>{
- yt=new YT.Player('player',{width:'100%',height:'100%',videoId:'',playerVars:{playsinline:1,rel:0,controls:1,fs:0,iv_load_policy:3,modestbranding:1},events:{
- onReady:()=>{ytReady=true;if(videoId){yt.cueVideoById(videoId);$('startBtn').disabled=false}status(videoId?'Morceau prêt. Appuie sur LANCER LA PARTIE.':'Lecteur prêt. Recherche un morceau YouTube.')},
- onStateChange:e=>{if(localAudioMode)return;if(e.data===YT.PlayerState.PLAYING){if(waitingForPlayback){beginSyncedGame(gameRunToken)}else if(running&&paused){lastClockMedia=getMediaTime();lastClockPerf=performance.now();paused=false;$('overlay').style.display='none';$('pauseBtn').textContent='Ⅱ PAUSE';$('gameState').textContent='EN JEU';lastFrame=performance.now();raf=requestAnimationFrame(loop)}}else if((e.data===YT.PlayerState.PAUSED||e.data===YT.PlayerState.BUFFERING)&&running&&!paused){paused=true;cancelAnimationFrame(raf);$('pauseBtn').textContent='▶ REPRENDRE';$('gameState').textContent='PAUSE';showOverlay('Ⅱ','Lecture en pause','La partie reprendra avec la musique.')}if(e.data===YT.PlayerState.ENDED&&(running||waitingForPlayback))endGame('Morceau terminé');},
- onPlaybackRateChange:e=>{if(ytReady&&yt&&Math.abs((e.data||1)-1)>.001){yt.setPlaybackRate(1);status('Vitesse YouTube verrouillée à 1× pour préserver la synchronisation.');}},
- onError:e=>{status('YouTube ne permet pas de lire cette vidéo ici. Choisis une autre vidéo.');if(running||waitingForPlayback)endGame('Vidéo indisponible');}
- }});
-};
-const ytScript=document.createElement('script');ytScript.src='https://www.youtube.com/iframe_api';ytScript.async=true;document.head.appendChild(ytScript);
-function showOverlay(icon,title,message,buttonText,action){
- $('overlay').style.display='grid';$('overlay').innerHTML='<div class="overlay-box"><div class="overlay-icon">'+icon+'</div><h2>'+esc(title)+'</h2><p>'+esc(message)+'</p>'+(buttonText?'<button class="btn" id="overlayAction">'+esc(buttonText)+'</button>':'')+'</div>';
- if(buttonText)$('overlayAction').addEventListener('click',()=>{if(action)action();else startGame()});
-}
-function refreshStats(){
- $('score').textContent=score.toLocaleString('fr-FR');$('combo').textContent=combo;
- const total=hits+misses;$('accuracy').textContent=total?Math.round(hits/total*100)+'%':'100%';
- const best=Number(storageGet(BEST)||storageGet('musicTilesBestV1')||0);$('best').textContent=Math.max(best,score).toLocaleString('fr-FR');
- $('lifeStatus').textContent='VIES · '+Array.from({length:3},(_,i)=>i<lives?'♥':'♡').join(' ');
-}
-function loseLife(reason){misses++;combo=0;lives=Math.max(0,lives-1);refreshStats();$('feedback').textContent=(reason||'RATÉ')+' · '+lives+' vie(s) restante(s)';return lives<=0}
-function clearTiles(){for(const t of tiles){if(t.el&&t.el.isConnected)t.el.remove()}$('tiles').replaceChildren();tiles=[];heldLanes.clear()}
-function resetStats(){score=0;combo=0;hits=0;misses=0;lives=3;beat=0;refreshStats();$('feedback').textContent='Bonne chance !'}
-function restoreReadyState(message){
- waitingForPlayback=false;running=false;paused=false;cancelAnimationFrame(raf);
- $('startBtn').disabled=false;$('pauseBtn').disabled=true;$('stopBtn').disabled=true;
- $('gameState').textContent='PRÊT';$('pauseBtn').textContent='Ⅱ PAUSE';
- status(message);$('feedback').textContent='Prêt à réessayer.';
- showOverlay('🎧','Lecture non démarrée',message,'RÉESSAYER');
-}
-function startGame(){
- if(!videoId||(!localAudioMode&&!ytReady)){status('Choisis un morceau ou importe un fichier audio.');return}
- if(localAudioMode&&!audioChartReady){status('Attends la fin de l’analyse audio avant de lancer la partie.');return}
- const runToken=++gameRunToken;
- cancelAnimationFrame(raf);
- if(localAudioMode)$('localAudio').pause();else if(ytReady&&yt)yt.pauseVideo();
- clearTiles();resetStats();running=false;paused=false;waitingForPlayback=true;lastScheduledBeat=-1;lastSongSection=-1;
- if(localAudioMode)buildAudioChart();
- audioChartCursor=0;
- spawnEvery=60000/Math.max(60,Math.min(220,Number($('bpm').value)||120));travelMs=spawnEvery*3;
- if(localAudioMode){
-  audioChartTravel=spawnEvery*3/1000;
-  // Le pré-roll est calculé avec la durée de chute de cette partie, pas celle du morceau précédent.
-  while(audioChartCursor<audioChart.length&&audioChart[audioChartCursor].time<audioChartTravel)audioChartCursor++;
- }
- $('overlay').style.display='none';$('gameState').textContent='SYNCHRONISATION';$('feedback').textContent='Accroche-toi, le morceau démarre…';$('startBtn').disabled=true;$('pauseBtn').disabled=false;$('pauseBtn').textContent='Ⅱ PAUSE';$('stopBtn').disabled=false;$('restartBtn').disabled=false;
- try{
-  if(localAudioMode){
-   if(!setupAudioAnalysis()){restoreReadyState('Analyse audio indisponible. Vérifie Safari et réessaie.');return}
-   const audio=$('localAudio');audio.currentTime=0;
-   audio.play().then(()=>{if(runToken===gameRunToken)beginSyncedGame(runToken)}).catch(error=>{if(runToken===gameRunToken)restoreReadyState('Lecture audio refusée : '+(error&&error.message?error.message:'appuie sur réessayer pour autoriser la lecture audio.'))});
-  }else{
-   if(!audioCtx)audioCtx=new (window.AudioContext||window.webkitAudioContext)();
-   if(audioCtx.state==='suspended')audioCtx.resume();
-   yt.loadVideoById({videoId, startSeconds:0});
-  }
- }catch(e){restoreReadyState('Impossible de lancer le morceau : '+e.message)}
-}
-function beginSyncedGame(runToken=gameRunToken){
- if(runToken!==gameRunToken||!waitingForPlayback)return;
- waitingForPlayback=false;running=true;paused=false;gameStartMediaTime=getMediaTime();const beatSeconds=60/Math.max(60,Math.min(220,Number($('bpm').value)||120));beatOffset=gameStartMediaTime+youtubeBeatPhase;lastScheduledBeat=Math.floor((gameStartMediaTime-beatOffset)/beatSeconds);lastClockMedia=gameStartMediaTime;lastClockPerf=performance.now();
- lastFrame=performance.now();lastSpawn=lastFrame;raf=requestAnimationFrame(loop);$('gameState').textContent='EN JEU';$('feedback').textContent='Le rythme est lancé — joue !';
-}
-function pauseActiveHolds(){
- const now=getMediaTime();
- for(const tile of tiles){if(!tile.holding)continue;tile.holdRemaining=Math.max(.08,tile.holdEndMediaTime-now);tile.holdY=tile.y;tile.holding=false;tile.pausedHold=true;tile.el.classList.remove('holding');tile.el.style.setProperty('--hold-progress','100%');heldLanes.delete(tile.lane);}
-}
-function pauseGame(){
- if(localAudioMode){if(waitingForPlayback){endGame('Partie annulée');return}if(!running)return;if(!paused){pauseActiveHolds();paused=true;$('localAudio').pause();cancelAnimationFrame(raf);$('pauseBtn').textContent='▶ REPRENDRE';$('gameState').textContent='PAUSE';showOverlay('Ⅱ','Pause','Ta partie est en pause.','REPRENDRE',()=>pauseGame())}else{const resumeToken=gameRunToken;$('localAudio').play().then(()=>{if(resumeToken!==gameRunToken||!running||!paused)return;paused=false;$('overlay').style.display='none';$('pauseBtn').textContent='Ⅱ PAUSE';$('gameState').textContent='EN JEU';lastFrame=performance.now();raf=requestAnimationFrame(loop)}).catch(error=>{if(resumeToken!==gameRunToken)return;status('Reprise impossible : '+(error&&error.message?error.message:'autorise la lecture audio puis réessaie.'));$('feedback').textContent='Lecture toujours en pause.'})}return}
- if(waitingForPlayback){endGame('Partie annulée');return}
- if(!running)return;
- if(!paused){pauseActiveHolds();paused=true;yt.pauseVideo();cancelAnimationFrame(raf);$('pauseBtn').textContent='▶ REPRENDRE';$('gameState').textContent='PAUSE';showOverlay('Ⅱ','Pause','Ta partie est en pause. Reprends quand tu es prêt.','REPRENDRE',()=>pauseGame());}
- else{yt.playVideo();/* The PLAYING event resumes the animation loop only when YouTube confirms playback. */}
-}
-function endGame(reason){
- if(!running&&!paused&&!waitingForPlayback)return;gameRunToken++;running=false;paused=false;waitingForPlayback=false;cancelAnimationFrame(raf);if(localAudioMode)$('localAudio').pause();else if(ytReady)yt.pauseVideo();
- const best=Number(storageGet(BEST)||storageGet('musicTilesBestV1')||0);if(score>best)storageSet(BEST,score);
- refreshStats();$('gameState').textContent='TERMINÉ';$('startBtn').disabled=false;$('pauseBtn').disabled=true;$('stopBtn').disabled=true;$('pauseBtn').textContent='Ⅱ PAUSE';
- showOverlay('🏁','Bien joué !',reason+' · Score : '+score.toLocaleString('fr-FR')+' · Précision : '+$('accuracy').textContent,'REJOUER');
- $('feedback').textContent='Partie terminée · '+score.toLocaleString('fr-FR')+' points';
-}
-function youtubeHoldDuration(beatNumber,section){
- if(localAudioMode||!songArrangement)return 0;
- const seed=songArrangement.seed||0,phase=(beatNumber+(seed%7))%8;
- // Des maintiens réguliers, plus fréquents pendant les drops, pour que ce type de note fasse partie du gameplay normal.
- if(phase!==5&&!(section.index===2&&phase%4===1))return 0;
- const beatSeconds=60/Math.max(60,Math.min(220,songTempoBpm));
- const beats=currentVibe==='chill'?2:currentVibe==='rap'?1.5:currentVibe==='rock'?2:2;
- // La fin du maintien tombe exactement sur une subdivision musicale, sans durée arbitraire.
- return beatSeconds*beats;
-}
-function spawn(beatNumber=beat,spawnTime=getMediaTime(),forcedLane=null,holdDuration=0,accent=false,noteRole=''){
- const mode=$('difficulty').value;
- const patterns={
-  electro:[0,2,1,3,1,2,0,3],
-  rap:[0,0,2,1,3,2,1,3],
-  rock:[0,3,1,2,0,3,2,1],
-  pop:[1,2,0,3,2,1,3,0],
-  chill:[0,1,2,1,3,2,1,0],
-  cosmic:[0,2,3,1,2,0,1,3]
- };
- const basePattern=patterns[currentVibe]||patterns.cosmic;
- const section=getSongSection(spawnTime);
- const seed=songArrangement?.seed||0;
- const stride=[1,3,5,7][(seed>>>7)%4],offset=(seed>>>4)%8,rotation=(seed>>>12)%4;
- const pattern=Array.from({length:8},(_,i)=>basePattern[(i*stride+offset)%8]);
- let lane=forcedLane===null?(mode==='easy'?Math.floor(Math.random()*4):(pattern[(beatNumber+section.index*2)%pattern.length]+rotation)%4):forcedLane;
- if(forcedLane===null&&mode==='hard'&&currentVibe==='rock')lane=((beatNumber%2===0?0:3)+rotation)%4;
- const addTile=(column,extra=false,duration=0,isAccent=false,role='')=>{
-  const el=document.createElement('div');el.className='tile'+(extra?' good':'')+(duration>.20?' hold-tile':'')+(isAccent?' chord-tile':'')+(role?' role-'+role:'');
-  if(role){const names={bass:'BASSE',impact:'IMPACT',melody:'MÉLODIE',texture:'TEXTURE'};el.title=names[role]||role;el.dataset.role=role;el.setAttribute('aria-label',names[role]||role);}
-  const stageH=$('stage').clientHeight,lineY=stageH-76;
-  const travelSeconds=localAudioMode?audioChartTravel:spawnEvery*3/1000;
-  const height=duration>.20?Math.max(64,(lineY/travelSeconds)*duration):64;
-  el.style.left=(column*25)+'%';el.style.width='25%';el.style.height=height+'px';
-  if(duration>.20)el.innerHTML='<span class="hold-label">MAINTIENS</span>';
-  $('tiles').append(el);
-  tiles.push({el,lane:column,y:-height,height,targetY:lineY-height,travelSeconds,created:performance.now(),spawnMediaTime:spawnTime,holdDuration:duration,holdEndTargetMediaTime:spawnTime+travelSeconds+duration,holding:false,holdEndMediaTime:0,holdStartMediaTime:0,holdStartY:0,holdSpeed:0,holdY:0});
- };
- addTile(lane,false,holdDuration,accent,noteRole);
- const doubleBeat=(currentVibe==='electro'||currentVibe==='rock')?3:4;
- if(forcedLane===null&&mode==='hard'&&beatNumber%doubleBeat===doubleBeat-1){let second=(lane+2)%4;addTile(second,true)}
- beat=beatNumber+1;
-}
-function loop(now){
- if(!running||paused)return;
- lastFrame=now;
- const bpm=Math.max(60,Math.min(220,Number($('bpm').value)||120));spawnEvery=60000/bpm;travelMs=spawnEvery*3;
- // Le temps média YouTube pilote le spawn et la position : pause/buffering figent les tuiles.
- const mediaNow=getMediaTime();
- if(!localAudioMode){
-  const elapsed=Math.max(0,(now-lastClockPerf)/1000),mediaDelta=lastClockMedia===null?0:mediaNow-lastClockMedia;
-  if(lastClockMedia!==null&&Math.abs(mediaDelta-elapsed)>1.25){
-   clearTiles();const beatSeconds=spawnEvery/1000,nearest=Math.round(mediaNow/beatSeconds);
-   beatOffset=mediaNow-nearest*beatSeconds;lastScheduledBeat=nearest-1;
-   $('feedback').textContent='Lecture déplacée · synchronisation recalée';
-  }
-  lastClockMedia=mediaNow;lastClockPerf=now;
- }
- const beatIndex=Math.floor((mediaNow-beatOffset)*1000/spawnEvery);
- if(localAudioMode){detectAudioBeat();const section=getSongSection(mediaNow);if(section.index!==lastSongSection){lastSongSection=section.index;$('vibeHint').textContent='ANALYSE AUDIO RÉELLE · '+section.name;}}else if(beatIndex>lastScheduledBeat&&mediaNow>=beatOffset){
-  if(beatIndex-lastScheduledBeat>2)lastScheduledBeat=beatIndex-1;
-  while(lastScheduledBeat<beatIndex){lastScheduledBeat++;const scheduledTime=beatOffset+lastScheduledBeat*spawnEvery/1000;const section=getSongSection(scheduledTime);spawn(lastScheduledBeat,scheduledTime,null,youtubeHoldDuration(lastScheduledBeat,section));}
-  const section=getSongSection(mediaNow);if(section.index!==lastSongSection){lastSongSection=section.index;$('vibeHint').textContent='Tempo '+songTempoBpm+' BPM · '+section.name+' · '+tempoSource;}playBackingBeat(beatIndex,mediaNow);}
- const h=$('stage').clientHeight,lineY=h-76;
- const remain=[];
- for(const t of tiles){
-  // Progression synchronisée sur le média : équivalent à getMediaTime()-t.spawnMediaTime.
-  const mediaNow=getMediaTime(),progress=Math.min(1.8,Math.max(0,(mediaNow-t.spawnMediaTime)/Math.max(.001,t.travelSeconds)));
-  if(t.pausedHold){t.y=t.holdY??(lineY-t.height);t.el.style.top=t.y+'px';remain.push(t);continue;}
-  if(t.holding){
-   const holdElapsed=Math.max(0,mediaNow-t.holdStartMediaTime);
-   t.y=Math.min(lineY,t.holdStartY+t.holdSpeed*holdElapsed);t.el.style.top=t.y+'px';
-   const left=t.holdEndMediaTime-mediaNow,ratio=Math.max(0,left)/Math.max(.001,t.holdDuration);
-   t.el.style.setProperty('--hold-progress',(ratio*100)+'%');
-   if(left<-.20){t.el.remove();heldLanes.delete(t.lane);if(loseLife('Tu as dépassé la fin du maintien')){tiles=remain;endGame('Plus de vies');return}continue}
-   remain.push(t);continue;
-  }
-  t.y=-t.height+lineY*progress;t.el.style.top=t.y+'px';
-  const expired=t.y+t.height>lineY+118;
-  if(expired){t.el.remove();if(loseLife('Tu as laissé passer une tuile')){tiles=remain;endGame('Plus de vies');return}continue}
-  remain.push(t)
- }
- tiles=remain;raf=requestAnimationFrame(loop);
-}
-function playTileTone(lane,quality){
- try{
-  if(!audioCtx||!soundEnabled)return;if(audioCtx.state==='suspended')audioCtx.resume();
-  const a=songArrangement||makeArrangement(videoTitle,videoId,currentVibe),now=audioCtx.currentTime;
-  const degree=a.scale[(lane*2+(combo%3))%a.scale.length],octave=lane<2?0:2;
-  const root=a.root+octave*12+degree,frequency=midiHz(root);
-  const volume=quality==='PERFECT'?.19:quality==='SUPER'?.15:.115;
-  envelopeTone(frequency,now,.22,volume,lane<2?'triangle':'sine',frequency*(quality==='PERFECT'?1.5:1.12));
-  if(quality==='PERFECT')envelopeTone(midiHz(root+7),now+.012,.16,.045,'sine');
- }catch(e){}
-}
-function hit(lane,pointerY=null){
- if(!running||paused)return;
- const stageH=$('stage').clientHeight,lineY=stageH-76,mediaNow=getMediaTime();
- // Recalcule les positions avec l'horloge du morceau, même si le prochain frame n'est pas encore passé.
- for(const tile of tiles){
-  if(tile.holding||tile.pausedHold)continue;
-  const progress=Math.min(1.8,Math.max(0,(mediaNow-tile.spawnMediaTime)/Math.max(.001,tile.travelSeconds)));
-  tile.y=-tile.height+lineY*progress;tile.el.style.top=tile.y+'px';
- }
- const possible=tiles.filter(t=>t.lane===lane).sort((a,b)=>Math.abs(a.y+a.height-lineY)-Math.abs(b.y+b.height-lineY));
- if(!possible.length){$('feedback').textContent='Aucune tuile dans cette voie';return}
- // Sur iPhone, toute la surface visible d'une tuile est jouable, pas seulement sa base près de la ligne.
- const touchPadding=30;
- const touched=pointerY===null?null:possible
-  .filter(t=>pointerY>=t.y-touchPadding&&pointerY<=t.y+t.height+touchPadding)
-  .sort((a,b)=>Math.abs(pointerY-(a.y+a.height/2))-Math.abs(pointerY-(b.y+b.height/2)))[0]||null;
- const t=touched||possible[0];
- const mode=$('difficulty').value,windowSize=mode==='easy'?156:mode==='hard'?92:124;
- const delta=Math.abs(t.y+t.height-lineY);
- if(t.holdDuration>.20&&delta>windowSize){$('feedback').textContent='Prépare-toi… maintiens au passage de la ligne';return;}
- // Grande fenêtre de timing ; un toucher direct sur la tuile reste prioritaire.
- if(delta>windowSize){if(loseLife('Timing trop tôt ou trop tard'))endGame('Plus de vies');return}
- if(t.pausedHold){t.pausedHold=false;t.holding=true;t.holdStartY=t.holdY??t.y;t.holdStartMediaTime=getMediaTime();t.holdEndMediaTime=t.holdStartMediaTime+Math.max(.08,t.holdRemaining||t.holdDuration);t.holdDuration=Math.max(.08,t.holdRemaining||t.holdDuration);t.holdSpeed=Math.max(0,(lineY-t.holdStartY)/t.holdDuration);t.el.classList.add('holding');heldLanes.add(lane);$('feedback').textContent='MAINTIENS…';return}
- if(t.holdDuration>.20){if(t.holding)return;t.holding=true;t.holdStartY=t.y;t.holdStartMediaTime=getMediaTime();t.holdEndMediaTime=t.holdEndTargetMediaTime;t.holdDuration=Math.max(.1,t.holdEndMediaTime-t.holdStartMediaTime);t.holdSpeed=Math.max(0,(lineY-t.holdStartY)/t.holdDuration);t.el.classList.add('holding');t.el.style.setProperty('--hold-progress','100%');heldLanes.add(lane);$('feedback').textContent='MAINTIENS JUSQU’AU BOUT…';return}
- const quality=delta<(mode==='hard'?18:25)?'PERFECT':delta<(mode==='hard'?34:48)?'SUPER':'GOOD';t.el.classList.add(quality.toLowerCase());t.el.remove();tiles=tiles.filter(x=>x!==t);hits++;combo++;score+=quality==='PERFECT'?150:quality==='SUPER'?110:80;if(!localAudioMode)playTileTone(lane,quality);refreshStats();$('feedback').textContent=quality+' · '+combo+' COMBO'+(combo%10===0?' 🔥':'');
- const best=Number(storageGet(BEST)||storageGet('musicTilesBestV1')||0);if(score>best){storageSet(BEST,score);$('best').textContent=score.toLocaleString('fr-FR')}
-}
-function releaseLane(lane){const t=tiles.find(x=>x.lane===lane&&x.holding);if(!t)return;if(paused)return;const error=getMediaTime()-t.holdEndMediaTime;t.holding=false;heldLanes.delete(lane);t.el.classList.remove('holding');t.el.remove();tiles=tiles.filter(x=>x!==t);if(Math.abs(error)<=.20){hits++;combo++;score+=260;refreshStats();$('feedback').textContent='HOLD PARFAIT · '+combo+' COMBO 🔥';const best=Number(storageGet(BEST)||storageGet('musicTilesBestV1')||0);if(score>best){storageSet(BEST,score);$('best').textContent=score.toLocaleString('fr-FR')}}else if(loseLife(error<0?'Tu as relâché trop tôt':'Tu as relâché trop tard'))endGame('Plus de vies');}
-document.querySelectorAll('#hitgrid button').forEach(b=>{b.addEventListener('pointerdown',e=>{e.preventDefault();try{b.setPointerCapture(e.pointerId)}catch(_){}const rect=$('stage').getBoundingClientRect();hit(Number(b.dataset.lane),e.clientY-rect.top)});b.addEventListener('pointerup',()=>releaseLane(Number(b.dataset.lane)));b.addEventListener('pointercancel',()=>{if(document.hidden||paused)return;releaseLane(Number(b.dataset.lane))});});
-const lanes={d:0,f:1,j:2,k:3};document.addEventListener('keydown',e=>{if(e.repeat)return;const lane=lanes[e.key.toLowerCase()];if(lane!==undefined&&!/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName)){e.preventDefault();heldLanes.add(lane);hit(lane)}if(e.code==='Space'&&!/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName)){e.preventDefault();pauseGame()}});
-document.addEventListener('keyup',e=>{const lane=lanes[e.key.toLowerCase()];if(lane!==undefined){releaseLane(lane);heldLanes.delete(lane)}});
-$('startBtn').addEventListener('click',startGame);$('pauseBtn').addEventListener('click',pauseGame);$('stopBtn').addEventListener('click',()=>endGame('Partie arrêtée'));$('restartBtn').addEventListener('click',()=>{if(videoId)startGame()});
-document.addEventListener('visibilitychange',()=>{if(document.hidden&&running&&!paused){pauseActiveHolds();paused=true;cancelAnimationFrame(raf);if(localAudioMode)$('localAudio').pause();else if(ytReady)yt.pauseVideo();$('pauseBtn').textContent='▶ REPRENDRE';$('gameState').textContent='PAUSE';$('feedback').textContent='Partie mise en pause car l’onglet est masqué.';showOverlay('Ⅱ','Pause automatique','La partie est en pause. Appuie sur reprendre quand tu es prêt.','REPRENDRE',()=>pauseGame())}});
-$('localAudio').addEventListener('ended',()=>{if(running||waitingForPlayback)endGame('Morceau terminé')});
-if('serviceWorker'in navigator&&location.protocol==='https:')window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));
-</script>
-</body></html>
+          <p class="search-status" id="searchStatus" role="status" aria-live="polite"></p>
+
+          <div class="track-scroll" id="trackScroll">
+            <div class="section-row" id="resultsHeader">
+              <h2 class="list-heading" id="listHeading">Essai immédiat</h2>
+              <label class="text-action" for="quickAudioInput">
+                Importer un audio
+                <input id="quickAudioInput" type="file" accept="audio/*" hidden>
+              </label>
+            </div>
+            <div class="track-list" id="trackList"></div>
+          </div>
+        </div>
+
+        <aside class="home-cta-panel" aria-label="Morceau sélectionné">
+          <div class="desktop-stage-preview" aria-hidden="true">
+            <div class="preview-lane"></div>
+            <div class="preview-lane"><span class="preview-key preview-key-tap" style="top:18%"></span></div>
+            <div class="preview-lane"><span class="preview-key preview-key-hold" style="top:34%;height:36%"></span></div>
+            <div class="preview-lane"><span class="preview-key preview-key-special" style="top:62%"></span></div>
+            <div class="preview-hitline"></div>
+          </div>
+
+          <div class="selected-card" id="selectedCard">
+            <div class="selected-thumb-wrap" id="selectedThumbWrap">
+              <img id="selectedThumb" alt="" referrerpolicy="no-referrer" hidden>
+              <svg class="thumb-fallback" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                <path d="M9 18V5l12-2v13"></path>
+                <circle cx="6" cy="18" r="3"></circle>
+                <circle cx="18" cy="16" r="3"></circle>
+              </svg>
+            </div>
+            <div class="selected-meta">
+              <p class="selected-title" id="selectedTitle">Choisis un morceau</p>
+              <p class="selected-sub" id="selectedSub">Record global · <span id="homeGlobalBest">0</span></p>
+            </div>
+          </div>
+
+          <button class="btn-play" id="playBtn" type="button" disabled>JOUER</button>
+        </aside>
+      </div>
+    </section>
+
+    <!-- ==================== VUE PARTIE ==================== -->
+    <section class="view view-playing" id="viewPlaying" aria-label="Partie en cours" hidden>
+      <div class="game-layout" id="gameLayout" data-has-video="false">
+        <div class="video-pane" id="videoPane" hidden>
+          <div class="video-frame-wrap">
+            <div id="ytPlayerMount"></div>
+          </div>
+          <div class="video-caption">
+            <span class="video-caption-title" id="playingTitle"></span>
+            <span class="video-caption-meta" id="playingMeta"></span>
+          </div>
+        </div>
+
+        <div class="stage-column">
+          <header class="hud-bar">
+            <div class="hud-metric">
+              <span class="hud-value" id="hudScore">0</span>
+              <span class="hud-label">Score</span>
+            </div>
+            <div class="hud-metric hud-combo-wrap">
+              <span class="hud-value" id="hudCombo">0</span>
+              <span class="hud-label">Combo</span>
+            </div>
+            <div class="hud-lives" id="hudLives" aria-label="3 vies restantes">
+              <span class="life-heart" data-life="0">♥</span>
+              <span class="life-heart" data-life="1">♥</span>
+              <span class="life-heart" data-life="2">♥</span>
+            </div>
+            <button class="hud-pause-btn" id="pauseBtn" type="button" aria-label="Mettre en pause">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                <rect x="6" y="5" width="4" height="14" rx="1"></rect>
+                <rect x="14" y="5" width="4" height="14" rx="1"></rect>
+              </svg>
+            </button>
+          </header>
+
+          <div class="stage" id="stage" role="application" aria-label="Plateau de jeu à quatre voies">
+            <div class="lanes-bg" aria-hidden="true">
+              <div class="lane-bg" data-lane="0"></div>
+              <div class="lane-bg" data-lane="1"></div>
+              <div class="lane-bg" data-lane="2"></div>
+              <div class="lane-bg" data-lane="3"></div>
+            </div>
+
+            <div class="tiles-layer" id="tilesLayer" aria-hidden="true"></div>
+
+            <div class="hit-line" id="hitLine" aria-hidden="true"></div>
+            <div class="judgement" id="judgement" aria-live="polite"></div>
+
+            <div class="touch-grid" id="touchGrid">
+              <button class="touch-lane" data-lane="0" type="button" aria-label="Voie 1 (D)"></button>
+              <button class="touch-lane" data-lane="1" type="button" aria-label="Voie 2 (F)"></button>
+              <button class="touch-lane" data-lane="2" type="button" aria-label="Voie 3 (J)"></button>
+              <button class="touch-lane" data-lane="3" type="button" aria-label="Voie 4 (K)"></button>
+            </div>
+
+            <div class="key-hints" aria-hidden="true">
+              <span>D</span><span>F</span><span>J</span><span>K</span>
+            </div>
+
+            <!-- Message court de synchronisation / activation audio -->
+            <div class="stage-banner" id="stageBanner" hidden>
+              <span id="stageBannerText">Synchronisation…</span>
+              <button class="stage-banner-btn" id="stageBannerBtn" type="button" hidden>Activer</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Pause Overlay -->
+      <div class="modal-backdrop" id="pauseOverlay" hidden>
+        <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="pauseTitle">
+          <h2 class="modal-title" id="pauseTitle">Pause</h2>
+          <p class="modal-sub" id="pauseSub">Score · 0</p>
+          <div class="sync-nudge-row" aria-label="Ajuster la synchronisation">
+            <button class="sync-nudge-btn" id="nudgeMinusBtn" type="button">−25 ms</button>
+            <span class="sync-nudge-val" id="pausePhaseVal">0 ms</span>
+            <button class="sync-nudge-btn" id="nudgePlusBtn" type="button">+25 ms</button>
+          </div>
+          <button class="sync-suggest-btn" id="pauseAutoFixBtn" type="button" hidden></button>
+          <div class="modal-actions">
+            <button class="btn-primary" id="resumeBtn" type="button">Reprendre</button>
+            <button class="btn-secondary" id="pauseRestartBtn" type="button">Recommencer</button>
+            <button class="btn-text" id="pauseSettingsBtn" type="button">Réglages</button>
+            <button class="btn-text" id="pauseQuitBtn" type="button">Changer de musique</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- End Overlay -->
+      <div class="modal-backdrop" id="endOverlay" hidden>
+        <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="endTitle">
+          <h2 class="modal-title" id="endTitle">Partie terminée</h2>
+          <p class="modal-sub" id="endReason"></p>
+          <div class="end-score-block">
+            <span class="end-score-value" id="endScore">0</span>
+            <span class="end-record-note" id="endRecordNote" hidden>Nouveau record</span>
+          </div>
+          <div class="end-stats-row">
+            <div class="end-stat">
+              <span class="end-stat-val" id="endAccuracy">100%</span>
+              <span class="end-stat-lbl">Précision</span>
+            </div>
+            <div class="end-stat">
+              <span class="end-stat-val" id="endMaxCombo">0</span>
+              <span class="end-stat-lbl">Combo max</span>
+            </div>
+            <div class="end-stat">
+              <span class="end-stat-val" id="endBest">0</span>
+              <span class="end-stat-lbl">Record</span>
+            </div>
+          </div>
+          <button class="sync-suggest-btn" id="endAutoFixBtn" type="button" hidden></button>
+          <div class="modal-actions">
+            <button class="btn-primary" id="replayBtn" type="button">Rejouer</button>
+            <button class="btn-secondary" id="changeSongBtn" type="button">Changer de musique</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TIROIR RÉGLAGES ==================== -->
+    <div class="sheet-backdrop" id="settingsSheet" hidden>
+      <div class="sheet-panel" role="dialog" aria-modal="true" aria-labelledby="settingsHeading">
+        <div class="sheet-handle" aria-hidden="true"></div>
+        <div class="sheet-header">
+          <h2 class="sheet-title" id="settingsHeading">Réglages</h2>
+          <button class="sheet-close" id="closeSettings" type="button" aria-label="Fermer les réglages">Fermer</button>
+        </div>
+
+        <div class="sheet-body">
+          <div class="setting-group">
+            <span class="setting-label">Difficulté</span>
+            <div class="segmented" id="difficultyControl" role="group" aria-label="Difficulté">
+              <button type="button" data-value="easy">Détente</button>
+              <button type="button" data-value="normal">Classique</button>
+              <button type="button" data-value="hard">Expert</button>
+            </div>
+          </div>
+
+          <div class="setting-group">
+            <span class="setting-label">Vitesse des tuiles</span>
+            <div class="segmented" id="speedControl" role="group" aria-label="Vitesse des tuiles">
+              <button type="button" data-value="slow">Lente</button>
+              <button type="button" data-value="normal">Normale</button>
+              <button type="button" data-value="fast">Rapide</button>
+            </div>
+          </div>
+
+          <div class="setting-group">
+            <div class="setting-row">
+              <label class="setting-label" for="bpmInput">Tempo (BPM)</label>
+              <span class="setting-hint" id="bpmSourceText">Estimé</span>
+            </div>
+            <div class="bpm-row">
+              <input id="bpmInput" class="number-input" type="number" inputmode="numeric" min="60" max="220" step="1" value="120">
+              <button class="btn-secondary btn-compact" id="tapTempoBtn" type="button">Taper (4×)</button>
+            </div>
+            <p class="setting-note" id="tapStatus">Tape quatre fois en rythme pendant la lecture pour calibrer.</p>
+          </div>
+
+          <div class="setting-group">
+            <div class="setting-row">
+              <label class="setting-label" for="phaseSlider">Phase audio</label>
+              <span class="setting-value" id="phaseValue">0 ms</span>
+            </div>
+            <input id="phaseSlider" class="range-input" type="range" min="-500" max="500" step="5" value="0">
+            <div class="latency-row">
+              <button class="btn-secondary btn-compact" id="latencyToggleBtn" type="button">Métronome</button>
+              <button class="btn-secondary latency-tap-btn" id="latencyTapBtn" type="button" disabled>
+                <span class="metro-dot" id="metroDot" aria-hidden="true"></span>
+                <span id="latencyTapLabel">Taper sur le clic</span>
+              </button>
+            </div>
+            <p class="setting-note" id="latencyStatus">Lance le métronome et tape 4 fois sur le son pour mesurer la latence de tes AirPods ou haut-parleurs.</p>
+          </div>
+
+          <div class="setting-group">
+            <span class="setting-label">Tolérance notes longues</span>
+            <div class="segmented" id="holdTolControl" role="group" aria-label="Tolérance notes longues">
+              <button type="button" data-value="strict">Strict</button>
+              <button type="button" data-value="normal">Normal</button>
+              <button type="button" data-value="lenient">Souple</button>
+            </div>
+          </div>
+
+          <div class="setting-group setting-toggle-row">
+            <div>
+              <span class="setting-label">Effets sonores</span>
+              <p class="setting-note" id="sfxStatusNote">Désactivez pour écouter YouTube sans superposition.</p>
+            </div>
+            <div class="sfx-actions">
+              <button class="btn-secondary btn-compact" id="testSoundBtn" type="button">Tester</button>
+              <button class="toggle-btn" id="sfxToggle" type="button" aria-pressed="true">Activés</button>
+            </div>
+          </div>
+
+          <div class="setting-group">
+            <span class="setting-label">Fichier audio local</span>
+            <label class="btn-secondary file-btn" for="settingsAudioInput">
+              Analyser un fichier (.mp3, .wav, .m4a)
+              <input id="settingsAudioInput" type="file" accept="audio/*" hidden>
+            </label>
+            <p class="setting-note" id="audioAnalysisNote">L’analyse s’effectue localement dans le navigateur ; aucun fichier n’est envoyé.</p>
+          </div>
+
+          <p class="honesty-note">
+            YouTube IFrame ne fournit pas l’audio brut : les partitions YouTube reposent sur la synchronisation temporelle, un BPM estimé ou calibré et votre phase.
+          </p>
+        </div>
+      </div>
+    </div>
+
+    <audio id="localAudioEl" preload="metadata" hidden></audio>
+  </div>
+
+  <script type="module" src="./js/app.js"></script>
+</body>
+</html>
