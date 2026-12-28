@@ -740,7 +740,7 @@ test('fitBeatGrid valide les bornes de tempo et les entrées mal formées', () =
 test('application imports exist and are included in the offline shell', async () => {
   const appSource = await readFile(new URL('../js/app.js', import.meta.url), 'utf8');
   const serviceWorker = await readFile(new URL('../sw.js', import.meta.url), 'utf8');
-  const imports = [...appSource.matchAll(/from\\s+['"](.\\/[^'"]+)['"]/g)].map((match) => match[1]);
+  const imports = [...appSource.matchAll(/from\s+['"](\.\/[^'"]+)['"]/g)].map((match) => match[1]);
 
   assert.ok(imports.length > 0, 'the app should expose its local module imports');
   for (const specifier of imports) {
