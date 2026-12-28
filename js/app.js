@@ -21,7 +21,6 @@ import {
   saveSettings,
 } from './storage.js';
 import { YouTubeController, parseYouTubeVideoId } from './youtube-controller.js';
-import { fitBeatGrid } from './beat-grid.js';
 import {
   BUILTIN_TRACKS,
   SoundEngine,
@@ -99,8 +98,8 @@ const els = {
   closeSettings: $('closeSettings'),
   difficultyControl: $('difficultyControl'),
   speedControl: $('speedControl'),
+  tileStyleControl: $('tileStyleControl'),
   holdTolControl: $('holdTolControl'),
-  tileSkinControl: $('tileSkinControl'),
   bpmInput: $('bpmInput'),
   bpmSourceText: $('bpmSourceText'),
   tapTempoBtn: $('tapTempoBtn'),
@@ -295,9 +294,9 @@ function setSegmentedActive(container, value) {
 function syncSettingsUI() {
   setSegmentedActive(els.difficultyControl, settings.difficulty);
   setSegmentedActive(els.speedControl, settings.scrollSpeed);
+  setSegmentedActive(els.tileStyleControl, settings.tileStyle);
   setSegmentedActive(els.holdTolControl, settings.releaseTolerance);
-  setSegmentedActive(els.tileSkinControl, settings.tileSkin);
-  els.tilesLayer.dataset.tileSkin = settings.tileSkin;
+  els.stage.dataset.tileStyle = settings.tileStyle;
   els.bpmInput.value = String(Math.round(activeBpm));
   els.bpmSourceText.textContent = activeBpmSource;
   els.phaseSlider.value = String(settings.phaseMs);
@@ -717,6 +716,7 @@ async function startGame() {
   engine.setDifficulty(settings.difficulty);
   engine.setScrollSpeed(settings.scrollSpeed);
   engine.setReleaseTolerance(settings.releaseTolerance);
+  els.stage.dataset.tileStyle = settings.tileStyle;
   els.hitLine.style.top = `${engine.getHitLineY()}px`;
 
   clock.reset();
@@ -815,8 +815,8 @@ function stopLoop() {
 
 function createTileElement(note) {
   const el = document.createElement('div');
-  el.dataset.lane = String(note.lane);
   el.style.left = `${note.lane * 25}%`;
+  el.dataset.lane = String(note.lane);
 
   if (note.isHold) {
     el.className = 'tile tile-hold';
@@ -825,13 +825,19 @@ function createTileElement(note) {
     const fill = document.createElement('div');
     fill.className = 'hold-fill';
     track.appendChild(fill);
+    const tail = document.createElement('div');
+    tail.className = 'hold-tail';
     const head = document.createElement('div');
     head.className = 'hold-head';
-    el.append(track, head);
-  } else if (note.accent || note.isChord) {
-    el.className = 'tile tile-special';
+    el.append(track, tail, head);
   } else {
-    el.className = 'tile tile-tap';
+    el.className = (note.accent || note.isChord) ? 'tile tile-special' : 'tile tile-tap';
+    const ring = document.createElement('div');
+    ring.className = 'ring-body';
+    const core = document.createElement('div');
+    core.className = 'ring-core';
+    ring.appendChild(core);
+    el.appendChild(ring);
   }
 
   els.tilesLayer.appendChild(el);
@@ -1209,12 +1215,12 @@ els.speedControl.querySelectorAll('button').forEach((btn) => {
   });
 });
 
-els.tileSkinControl.querySelectorAll('button').forEach((btn) => {
+els.tileStyleControl.querySelectorAll('button').forEach((btn) => {
   btn.addEventListener('click', () => {
-    settings.tileSkin = btn.dataset.value;
-    saveSettings({ tileSkin: settings.tileSkin });
-    els.tilesLayer.dataset.tileSkin = settings.tileSkin;
-    setSegmentedActive(els.tileSkinControl, settings.tileSkin);
+    settings.tileStyle = btn.dataset.value === 'pulse' ? 'pulse' : 'classic';
+    saveSettings({ tileStyle: settings.tileStyle });
+    els.stage.dataset.tileStyle = settings.tileStyle;
+    setSegmentedActive(els.tileStyleControl, settings.tileStyle);
   });
 });
 
@@ -1271,58 +1277,6 @@ els.tapTempoBtn.addEventListener('click', () => {
     tapMediaTimes = [];
   }
 });
-
-// Recalage manuel du tempo YouTube pendant la partie (8 temps tapés).
-const beatSyncBtn = $('beatSyncBtn');
-let beatTaps = [];
-let beatRaf = 0;
-function stopBeatSync() {
-  if (beatRaf) cancelAnimationFrame(beatRaf);
-  beatRaf = 0;
-  beatTaps = [];
-  if (beatSyncBtn) beatSyncBtn.textContent = 'Caler les tuiles sur le rythme';
-}
-if (beatSyncBtn) {
-  beatSyncBtn.addEventListener('click', () => {
-    if (selectedTrack?.source !== 'youtube' || waitingForPlayback) return;
-    if (gameMode === 'playing') {
-      gameMode = 'calibrating';
-      stopLoop();
-      clearTileNodes();
-      const follow = () => {
-        if (gameMode !== 'calibrating') return;
-        clock.tick();
-        beatRaf = requestAnimationFrame(follow);
-      };
-      follow();
-      beatSyncBtn.textContent = 'Appuie ici sur chaque temps (8 fois)';
-      return;
-    }
-    if (gameMode !== 'calibrating') return;
-    const t = clock.getRawTime();
-    if (beatTaps.length && t - beatTaps[beatTaps.length - 1] > 2) beatTaps = [];
-    beatTaps.push(t);
-    beatSyncBtn.textContent = `Appuie en rythme : ${beatTaps.length}/8`;
-    if (beatTaps.length < 8) return;
-    const grid = fitBeatGrid(beatTaps);
-    if (!grid) {
-      beatTaps = [];
-      beatSyncBtn.textContent = 'Rythme irrégulier, recommence (8 fois)';
-      return;
-    }
-    activeBpm = grid.bpm;
-    activeBpmSource = 'calé sur la vidéo';
-    const beat = 60 / grid.bpm;
-    detectedBeatPhaseSec = (((grid.start - settings.phaseMs / 1000) % beat) + beat) % beat;
-    els.bpmInput.value = String(grid.bpm);
-    saveTrackCalibration(selectedTrack.id, {
-      bpm: grid.bpm, phaseMs: settings.phaseMs,
-      source: activeBpmSource, beatPhaseSec: detectedBeatPhaseSec,
-    });
-    stopBeatSync();
-    startGame();
-  });
-}
 
 els.phaseSlider.addEventListener('input', () => {
   applyPhaseMs(Number(els.phaseSlider.value) || 0);
@@ -1448,6 +1402,7 @@ els.clearYoutubeApiKey.addEventListener('click', () => {
   els.youtubeApiKey.value = '';
   setSearchStatus('Clé YouTube effacée de cet appareil.');
 });
+els.stage.dataset.tileStyle = settings.tileStyle;
 els.homeGlobalBest.textContent = formatScore(getGlobalBest());
 selectTrack(BUILTIN_TRACKS[0]);
 renderTrackList(BUILTIN_TRACKS, 'Essai immédiat');

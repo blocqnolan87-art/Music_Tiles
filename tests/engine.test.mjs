@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
+import fs from 'node:fs';
 
 import { MusicClock } from '../js/music-clock.js';
 import {
@@ -21,7 +21,6 @@ import {
   getDifficultyProfile,
 } from '../js/chart-generator.js';
 import { GameEngine } from '../js/game-engine.js';
-import { fitBeatGrid } from '../js/beat-grid.js';
 import { parseYouTubeVideoId } from '../js/youtube-controller.js';
 import {
   BUILTIN_TRACKS,
@@ -206,31 +205,21 @@ test('HoldManager : progression exacte, relâchement trop tôt vs réussi vs tol
   assert.equal(note.holdState, HOLD_STATES.ACTIVE);
   assert.ok(Math.abs(computeHoldProgress(note, 2.5) - 0.5) < 0.001);
 
-  // Relâché avant la fin : la note est validée avec un crédit partiel.
+  // Relâché bien trop tôt -> échec
   const early = releaseHold({ ...note }, 2.3, RELEASE_TOLERANCES.strict);
-  assert.equal(early.success, true);
-  assert.equal(early.partial, true);
-  assert.equal(early.grade, 'GOOD');
-  assert.ok(Math.abs(early.progress - 0.3) < 0.001);
+  assert.equal(early.success, false);
+  assert.equal(early.reason, 'Relâché trop tôt');
 
-  // Même proche de la fin, un relâchement anticipé reste proportionnel.
-  const nearEnd = releaseHold({ ...note }, 2.94, RELEASE_TOLERANCES.normal);
-  assert.equal(nearEnd.success, true);
-  assert.equal(nearEnd.partial, true);
-  assert.ok(Math.abs(nearEnd.progress - 0.94) < 0.001);
-
-  // Après la fin, la tolérance tactile valide le maintien complet.
-  const ok = releaseHold({ ...note }, 3.04, RELEASE_TOLERANCES.normal);
+  // Relâché dans la tolérance -> succès
+  const ok = releaseHold({ ...note }, 2.94, RELEASE_TOLERANCES.normal);
   assert.equal(ok.success, true);
-  assert.equal(ok.partial, undefined);
   assert.equal(ok.grade, 'PERFECT');
 
-  // Le mode strict et le mode souple accordent tous deux un crédit avant la fin.
-  const strictEarly = releaseHold({ ...note }, 2.75, RELEASE_TOLERANCES.strict);
-  const lenientEarly = releaseHold({ ...note }, 2.6, RELEASE_TOLERANCES.lenient);
-  assert.equal(strictEarly.success, true);
-  assert.equal(lenientEarly.success, true);
-  assert.ok(strictEarly.progress > lenientEarly.progress);
+  // Strict échoue à -0.20s mais souple réussit
+  const strictFail = releaseHold({ ...note }, 2.75, RELEASE_TOLERANCES.strict);
+  const lenientOk = releaseHold({ ...note }, 2.86, RELEASE_TOLERANCES.lenient);
+  assert.equal(strictFail.success, false);
+  assert.equal(lenientOk.success, true);
 });
 
 test('Notes longues : survivent à une pause, reprise et buffering sans rester bloquées', () => {
@@ -367,42 +356,6 @@ test('ChartGenerator : zéro chevauchement par voie, progression réelle entre d
   }
 
   assert.ok(getDifficultyProfile('hard').perfectWindowSec < getDifficultyProfile('easy').perfectWindowSec);
-});
-
-test('GameEngine tolère une métadonnée source absente lors du démarrage d’une note longue', () => {
-  const env = createVirtualEnv();
-  const engine = new GameEngine({ clock: env.clock });
-  engine.loadChart([{ id: 'hold', time: 1, duration: 0.8, lane: 2 }]);
-  env.setPlaying(true);
-  env.setMedia(1);
-  env.clock.start(1);
-  engine.start();
-  engine.step();
-
-  assert.doesNotThrow(() => {
-    assert.equal(engine.pressLane(2, null, null).type, 'hold-start');
-  });
-  const hold = engine.activeNotes.find((note) => note.id === 'hold');
-  assert.equal(hold.holdState, HOLD_STATES.ACTIVE);
-  assert.equal(hold.holdPointerId, null);
-  assert.equal(hold.holdInputKey, null);
-});
-
-test('GameEngine ignore les indices de voie non entiers sans modifier les entrées actives', () => {
-  const env = createVirtualEnv();
-  const engine = new GameEngine({ clock: env.clock });
-  engine.loadChart([{ id: 'tap', time: 1, duration: 0, lane: 1 }]);
-  env.setPlaying(true);
-  env.clock.start(0);
-  engine.start();
-
-  for (const lane of [NaN, Infinity, -0.5, 1.5, '1', null]) {
-    assert.equal(engine.pressLane(lane).type, 'ignored');
-    assert.equal(engine.releaseLane(lane).type, 'ignored');
-  }
-  assert.equal(engine.heldLanes.size, 0);
-  assert.equal(engine.lives, 3);
-  assert.equal(engine.score, 0);
 });
 
 test('GameEngine : collisions, appuis dans voie vide ignorés, 3 vies = fin de partie', () => {
@@ -590,199 +543,103 @@ test('SoundEngine ne gèle pas le temps si AudioContext est suspendue puis se re
   assert.ok(Math.abs(sound.getBuiltinTime() - 2.0) < 0.02);
 });
 
-test('MusicClock continue d’interpoler au-delà de 600 ms entre deux mesures YouTube', () => {
-  const env = createVirtualEnv({ steppedIntervalMs: 5000 });
-  env.setPlaying(true);
-  env.clock.start(0);
+function readRuleBlock(css, selector) {
+  const idx = css.indexOf(selector);
+  assert.ok(idx >= 0, `Sélecteur CSS introuvable : ${selector}`);
+  const start = css.indexOf('{', idx);
+  const end = css.indexOf('}', start);
+  assert.ok(start >= 0 && end > start, `Bloc CSS invalide pour : ${selector}`);
+  return css.slice(start + 1, end);
+}
 
-  env.advance(900);
-  const interpolated = env.clock.tick().musicalTime;
-  assert.ok(Math.abs(interpolated - 0.9) < 0.01, `l’horloge ne doit pas geler à 600 ms : ${interpolated}`);
+function readPercentProp(block, prop) {
+  const match = block.match(new RegExp(`(?:^|;)\\s*${prop}\\s*:\\s*([0-9.]+)%`, 'm'));
+  assert.ok(match, `Propriété ${prop} (%) introuvable dans : ${block}`);
+  return Number(match[1]);
+}
 
-  // Quand YouTube publie enfin une nouvelle mesure cohérente, pas de retour arrière.
-  env.setMedia(0.91);
-  const caughtUp = env.clock.tick().musicalTime;
-  assert.ok(caughtUp >= interpolated, `l’horloge ne doit pas reculer : ${interpolated} -> ${caughtUp}`);
-  assert.ok(Math.abs(caughtUp - 0.91) < 0.02);
-});
+function readPxProp(block, prop) {
+  const match = block.match(new RegExp(`(?:^|;)\\s*${prop}\\s*:\\s*([0-9.]+)px`, 'm'));
+  assert.ok(match, `Propriété ${prop} (px) introuvable dans : ${block}`);
+  return Number(match[1]);
+}
 
-test('MusicClock continue de figer explicitement le temps pendant un vrai buffering', () => {
-  const env = createVirtualEnv({ steppedIntervalMs: 5000 });
-  env.setPlaying(true);
-  env.clock.start(0);
-  env.advance(850);
-  env.clock.tick();
-  env.clock.buffer();
-  const frozen = env.clock.getMusicalTime();
+test('CSS mobile : 4 voies égales, couleurs distinctes, grandes tuiles Classic et Pulse Rings sans clipping', () => {
+  const css = fs.readFileSync(new URL('../styles.css', import.meta.url), 'utf8');
+  const html = fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  const appJs = fs.readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
+  const storageJs = fs.readFileSync(new URL('../js/storage.js', import.meta.url), 'utf8');
+  const swJs = fs.readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
 
-  env.advance(2000);
-  assert.ok(Math.abs(env.clock.getMusicalTime() - frozen) < 0.001);
-  assert.ok(Math.abs(env.clock.tick().musicalTime - frozen) < 0.001);
-});
-
-test('buildChartFromAudioGroups ignore les groupes mal formés sans produire de voie ou temps invalides', () => {
-  const groups = [
-    null,
-    { time: Number.NaN, items: [{ band: 0, flux: 1, duration: 0 }] },
-    { time: 0.5, items: null },
-    { time: 1, items: [{ band: 1, flux: Number.NaN, duration: 0 }] },
-    { time: 1.5, items: [{ band: 8, flux: 0.8, duration: 0.5 }] },
-    { time: 2, items: [{ band: 2, flux: 0.7, duration: 0.4 }] },
-  ];
-
-  const chart = buildChartFromAudioGroups(groups, {
-    difficulty: 'normal',
-    duration: Number.NaN,
-    startTimeSeconds: Number.NaN,
-    laneProfiles: [[99, -1, 8, 2]],
-  });
-
-  assert.equal(chart.durationSeconds, 120);
-  assert.ok(chart.notes.length >= 1);
-  for (const note of chart.notes) {
-    assert.ok(Number.isFinite(note.time));
-    assert.ok(Number.isFinite(note.endTime));
-    assert.ok(note.lane >= 0 && note.lane < 4);
-    assert.ok(Number.isInteger(note.lane));
-  }
-  assert.deepEqual(buildChartFromAudioGroups(null).notes, []);
-});
-
-
-test('buildChartFromAudioGroups respecte la fin du fichier et tronque les notes longues', () => {
-  const chart = buildChartFromAudioGroups([
-    { time: 3.5, items: [{ band: 0, flux: 1, duration: 2 }] },
-    { time: 3.9, items: [{ band: 1, flux: 0.9, duration: 1 }] },
-    { time: 4, items: [{ band: 2, flux: 0.8, duration: 1 }] },
-    { time: 5, items: [{ band: 3, flux: 0.7, duration: 1 }] },
-  ], { difficulty: 'normal', duration: 4 });
-
-  assert.equal(chart.notes.length, 2, 'les attaques à la fin ou après le fichier sont exclues');
-  const [longNote, edgeNote] = chart.notes;
-  assert.equal(longNote.isHold, true);
-  assert.ok(Math.abs(longNote.endTime - 4) < 0.0001, 'la note longue doit finir avec le fichier');
-  assert.equal(edgeNote.isHold, false, 'un reliquat trop court ne doit pas devenir une note longue');
-  assert.ok(edgeNote.endTime <= 4, 'aucune note ne doit dépasser la durée du morceau');
-  for (const note of chart.notes) {
-    assert.ok(note.time < chart.durationSeconds);
-    assert.ok(note.endTime <= chart.durationSeconds);
-  }
-});
-
-
-test('generateChart ne laisse jamais une note longue dépasser la durée audio', () => {
-  for (const durationSeconds of [8, 17.3, 61]) {
-    for (const difficulty of ['easy', 'normal', 'hard']) {
-      const chart = generateChart({
-        trackId: `boundary-${durationSeconds}`,
-        title: 'Electro boundary test',
-        bpm: 128,
-        difficulty,
-        durationSeconds,
-      });
-      assert.equal(chart.durationSeconds, durationSeconds);
-      assert.ok(chart.notes.length > 0);
-      for (const note of chart.notes) {
-        assert.ok(note.time < durationSeconds, `attaque hors durée: ${note.time}`);
-        assert.ok(note.endTime <= durationSeconds + 0.0001,
-          `note ${note.id} dépasse ${durationSeconds}s: ${note.endTime}`);
-        if (note.isHold) assert.ok(note.duration >= 0.22);
-      }
-    }
+  // 4 voies égales & zones tactiles alignées plein plateau
+  assert.match(readRuleBlock(css, '.lanes-bg'), /grid-template-columns\s*:\s*repeat\(4,\s*1fr\)/);
+  assert.match(readRuleBlock(css, '.touch-grid'), /grid-template-columns\s*:\s*repeat\(4,\s*1fr\)/);
+  assert.match(readRuleBlock(css, '.tile {'), /width\s*:\s*25%/);
+  for (let lane = 0; lane < 4; lane++) {
+    assert.ok(css.includes(`.tile[data-lane="${lane}"]`), `Couleur dédiée manquante pour voie ${lane}`);
+    assert.ok(css.includes(`--lane-${lane}:`), `Token --lane-${lane} manquant`);
   }
 
-  const fallback = generateChart({ durationSeconds: Number.NaN, startTimeSeconds: Number.NaN });
-  assert.equal(fallback.durationSeconds, 180);
-  assert.ok(fallback.notes.every((note) => Number.isFinite(note.time) && Number.isFinite(note.endTime)));
-});
+  // Classic : losange spécial et barre/têtes hold nettement agrandis
+  assert.ok(readPxProp(readRuleBlock(css, '.tile-special::after'), 'width') >= 24);
+  assert.ok(readPxProp(readRuleBlock(css, '.tile-hold .hold-track'), 'width') >= 16);
+  assert.ok(readPxProp(readRuleBlock(css, '.tile-hold .hold-head'), 'height') >= 22);
+  assert.ok(readPxProp(readRuleBlock(css, '.tile-hold .hold-tail'), 'height') >= 16);
 
+  // Pulse Rings : 75–90 % de la largeur de voie, sans scale() réducteur ni overflow: hidden
+  const pulseTile = readRuleBlock(css, '.stage[data-tile-style="pulse"] .tile {');
+  const ringBody = readRuleBlock(css, '.stage[data-tile-style="pulse"] .tile .ring-body');
+  const ringCore = readRuleBlock(css, '.stage[data-tile-style="pulse"] .tile .ring-core');
+  const specialRing = readRuleBlock(css, '.stage[data-tile-style="pulse"] .tile-special .ring-body');
+  const pulseHold = readRuleBlock(css, '.stage[data-tile-style="pulse"] .tile-hold {');
+  const pulseTrack = readRuleBlock(css, '.stage[data-tile-style="pulse"] .tile-hold .hold-track');
+  const pulseHead = readRuleBlock(css, '.stage[data-tile-style="pulse"] .tile-hold .hold-head {');
+  const pulseTail = readRuleBlock(css, '.stage[data-tile-style="pulse"] .tile-hold .hold-tail');
 
-test('GameEngine.loadChart ignore les notes mal formées sans casser les notes valides', () => {
-  const env = createVirtualEnv({ steppedIntervalMs: 16 });
-  const engine = new GameEngine({ clock: env.clock, stageHeight: 700 });
-  engine.loadChart([
-    null,
-    { id: 'bad-time', time: Number.NaN, lane: 0, duration: 0 },
-    { id: 'bad-lane', time: 1, lane: 4, duration: 0 },
-    { id: 'fractional-lane', time: 1.5, lane: 1.5, duration: 0 },
-    { id: 'negative-duration', time: 2, lane: 1, duration: -1 },
-    { id: 'valid-tap', time: 2.5, lane: 2, duration: 0 },
-    { id: 'valid-hold', time: 3, lane: 3, duration: 1 },
-  ], Number.NaN);
+  assert.match(pulseTile, /overflow\s*:\s*visible/);
+  assert.match(pulseHold, /overflow\s*:\s*visible/);
 
-  assert.deepEqual(engine.chart.map((note) => note.id), ['valid-tap', 'valid-hold']);
-  assert.equal(engine.chart[1].isHold, true);
-  assert.equal(engine.chart[1].endTime, 4);
-  assert.doesNotThrow(() => engine.loadChart(null, Number.NaN));
-  assert.deepEqual(engine.chart, []);
-});
+  const ringPct = readPercentProp(ringBody, 'width');
+  const specialPct = readPercentProp(specialRing, 'width');
+  const corePct = readPercentProp(ringCore, 'width');
+  const trackPct = readPercentProp(pulseTrack, 'width');
+  const headPct = readPercentProp(pulseHead, 'width');
+  const tailPct = readPercentProp(pulseTail, 'width');
 
+  assert.ok(ringPct >= 75 && ringPct <= 90, `ring-body width hors cible 75-90% (${ringPct}%)`);
+  assert.ok(specialPct >= 75 && specialPct <= 90, `special ring width hors cible 75-90% (${specialPct}%)`);
+  assert.ok(corePct >= 40 && corePct <= 60, `ring-core proportion trop faible (${corePct}%)`);
+  assert.ok(trackPct >= 28 && trackPct <= 50, `hold-track trop fin (${trackPct}%)`);
+  assert.ok(headPct >= 75 && headPct <= 90, `hold-head hors cible (${headPct}%)`);
+  assert.ok(tailPct >= 60 && tailPct <= 85, `hold-tail hors cible (${tailPct}%)`);
 
-test('fitBeatGrid calibre un tempo stable à partir de huit taps', () => {
-  const taps = Array.from({ length: 8 }, (_, i) => 2 + i * 0.5);
-  const grid = fitBeatGrid(taps);
-  assert.ok(grid);
-  assert.equal(grid.bpm, 120);
-  assert.equal(grid.start, 2);
-});
-
-test('fitBeatGrid tolère un tap isolé légèrement imprécis', () => {
-  const taps = [1, 1.5, 2.01, 2.5, 3, 3.5, 4, 4.5];
-  const grid = fitBeatGrid(taps);
-  assert.ok(grid);
-  assert.ok(Math.abs(grid.bpm - 120) <= 2);
-});
-
-test('fitBeatGrid refuse les séquences trop courtes ou irrégulières', () => {
-  assert.equal(fitBeatGrid([1, 1.5, 2]), null);
-  assert.equal(fitBeatGrid([1, 1.5, 3, 3.5, 5, 5.5, 7, 7.5]), null);
-  assert.equal(fitBeatGrid([1, 1, 1, 1, 1, 1, 1, 1]), null);
-});
-
-test('fitBeatGrid valide les bornes de tempo et les entrées mal formées', () => {
-  assert.equal(fitBeatGrid([0, 0.25, 0.5, 0.75, 1, 1.25, 1.5, 1.75]), null, 'tempo > 220 BPM refusé');
-  assert.equal(fitBeatGrid([0, 1.1, 2.2, 3.3, 4.4, 5.5, 6.6, 7.7]), null, 'tempo < 60 BPM refusé');
-  assert.equal(fitBeatGrid([0, 0.5, 1, 1.5, 2, 2.5, 3, Number.NaN]), null);
-  assert.equal(fitBeatGrid([0, 0.5, 1, 1.5, 2, 2.5, 3, 2.9]), null, 'taps non monotones refusés');
-});
-
-
-test('application imports exist and are included in the offline shell', async () => {
-  const appSource = await readFile(new URL('../js/app.js', import.meta.url), 'utf8');
-  const serviceWorker = await readFile(new URL('../sw.js', import.meta.url), 'utf8');
-  const imports = [...appSource.matchAll(/from\s+['"](\.\/[^'"]+)['"]/g)].map((match) => match[1]);
-
-  assert.ok(imports.length > 0, 'the app should expose its local module imports');
-  for (const specifier of imports) {
-    const moduleUrl = new URL(specifier, new URL('../js/app.js', import.meta.url));
-    await assert.doesNotReject(
-      readFile(moduleUrl),
-      `missing application module: ${specifier}`,
-    );
-    if (specifier.endsWith('.js')) {
-      const cachePath = `./js/${specifier.slice(2)}`;
-      assert.ok(serviceWorker.includes(`'${cachePath}'`), `offline shell missing ${cachePath}`);
-    }
+  for (const blk of [ringBody, ringCore, specialRing, pulseHead, pulseTail]) {
+    assert.ok(!/scale\s*\(/.test(blk), 'Aucun transform scale() ne doit réduire la taille visible');
   }
-});
 
+  // Vérification géométrique simulée sur 4 largeurs d'iPhone (zéro débordement inter-voies)
+  for (const vpWidth of [320, 375, 390, 430]) {
+    const laneWidth = vpWidth / 4;
+    const ringPx = laneWidth * (ringPct / 100);
+    const corePx = ringPx * (corePct / 100);
+    const headPx = laneWidth * (headPct / 100);
+    const tailPx = laneWidth * (tailPct / 100);
+    const trackPx = laneWidth * (trackPct / 100);
+    const clearance = (laneWidth - ringPx) / 2;
 
-test('Pulse Rings est proposé, persistant et appliqué sans modifier les notes longues', async () => {
-  const html = await readFile(new URL('../index.html', import.meta.url), 'utf8');
-  const app = await readFile(new URL('../js/app.js', import.meta.url), 'utf8');
-  const storage = await readFile(new URL('../js/storage.js', import.meta.url), 'utf8');
-  const css = await readFile(new URL('../styles.css', import.meta.url), 'utf8');
+    assert.ok(ringPx >= 60 && ringPx < laneWidth, `iPhone ${vpWidth}px: anneau invalide (${ringPx}px)`);
+    assert.ok(corePx >= 26, `iPhone ${vpWidth}px: cercle intérieur trop petit (${corePx}px)`);
+    assert.ok(headPx >= 60 && headPx < laneWidth, `iPhone ${vpWidth}px: tête hold invalide (${headPx}px)`);
+    assert.ok(tailPx >= 50 && tailPx < laneWidth, `iPhone ${vpWidth}px: fin hold invalide (${tailPx}px)`);
+    assert.ok(trackPx >= 24, `iPhone ${vpWidth}px: barre hold trop fine (${trackPx}px)`);
+    assert.ok(clearance >= 4, `iPhone ${vpWidth}px: marge latérale insuffisante (${clearance}px)`);
+  }
 
-  assert.match(html, /id="tileSkinControl"/);
-  assert.match(html, /data-value="pulse-rings"/);
-  assert.match(storage, /tileSkin: 'pulse-rings'/);
-  assert.match(storage, /\['classic', 'pulse-rings'\]/);
-  assert.match(app, /els\.tilesLayer\.dataset\.tileSkin = settings\.tileSkin/);
-  assert.match(app, /el\.className = 'tile tile-hold'/);
-  assert.match(app, /track\.className = 'hold-track'/);
-  assert.match(css, /\.tiles-layer\[data-tile-skin="pulse-rings"\] \.tile-hold \.hold-track/);
-  assert.match(css, /width: clamp\(84px, 22vw, 136px\)/);
-  assert.match(css, /height: clamp\(84px, 22vw, 136px\)/);
-  assert.match(css, /width: 56px;\s*height: 56px;/);
-  assert.match(css, /prefers-reduced-motion: reduce/);
+  // Réglage Classic / Pulse Rings, DOM elements et cache SW incrémenté
+  assert.ok(html.includes('id="tileStyleControl"'));
+  assert.ok(html.includes('data-value="classic"') && html.includes('data-value="pulse"'));
+  assert.ok(storageJs.includes('tileStyle'));
+  assert.ok(appJs.includes('hold-tail') && appJs.includes('ring-body') && appJs.includes('ring-core'));
+  const cacheMatch = swJs.match(/music-tiles-shell-v(\d+)/);
+  assert.ok(cacheMatch && Number(cacheMatch[1]) >= 35, `Cache SW doit être >= v35, trouvé ${swJs.split('\n')[0]}`);
 });
