@@ -773,3 +773,23 @@ test('Pulse Rings est proposé, persistant et appliqué sans modifier les notes 
   assert.match(css, /\.tiles-layer\[data-tile-skin="pulse-rings"\] \.tile-hold \.hold-track/);
   assert.match(css, /prefers-reduced-motion: reduce/);
 });
+
+
+test('HoldManager : aucun score si le joueur relâche avant la fin, même à 99%', () => {
+  const note = initHoldNote({ id: 'early-release', time: 1, duration: 1, lane: 0 });
+  startHold(note, 1.99);
+  const result = releaseHold(note, 1.99, RELEASE_TOLERANCES.lenient);
+  assert.equal(result.success, false);
+  assert.equal(result.reason, 'Relâché trop tôt');
+  assert.equal(note.holdState, HOLD_STATES.FAILED);
+});
+
+test('HoldManager : un maintien complet est validé à la fin ou légèrement après', () => {
+  for (const releaseTime of [2, 2.1, 2.3]) {
+    const note = initHoldNote({ id: 'complete-release', time: 1, duration: 1, lane: 0 });
+    startHold(note, 1);
+    const result = releaseHold(note, releaseTime, RELEASE_TOLERANCES.normal);
+    assert.equal(result.success, true);
+    assert.equal(note.holdState, HOLD_STATES.COMPLETED);
+  }
+});
