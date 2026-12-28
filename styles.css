@@ -1915,3 +1915,44 @@ textarea:focus-visible,
   .wordmark::before { background: CanvasText; box-shadow: none; }
   .track-item:focus-visible { outline: 2px solid Highlight; }
 }
+
+
+/* NIGHTSHIFT / Lane signatures — repère chromatique discret sur chaque note */
+.tile {
+  --tile-lane: var(--lane-1);
+}
+.tile[data-lane="0"] { --tile-lane: var(--lane-1); }
+.tile[data-lane="1"] { --tile-lane: var(--lane-2); }
+.tile[data-lane="2"] { --tile-lane: var(--lane-3); }
+.tile[data-lane="3"] { --tile-lane: var(--lane-4); }
+
+.tile::before {
+  content: "";
+  position: absolute;
+  z-index: 1;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 3px;
+  background: var(--tile-lane);
+  box-shadow: 0 0 10px color-mix(in srgb, var(--tile-lane) 58%, transparent);
+  opacity: .9;
+  pointer-events: none;
+}
+
+.tile-hold::before {
+  width: 4px;
+  opacity: .96;
+}
+
+@media (max-width: 360px) {
+  .tile::before { width: 2px; }
+  .tile-hold::before { width: 3px; }
+}
+
+@media (forced-colors: active) {
+  .tile::before {
+    background: CanvasText;
+    box-shadow: none;
+  }
+}
