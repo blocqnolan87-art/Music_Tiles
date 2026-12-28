@@ -781,5 +781,8 @@ test('Pulse Rings est proposé, persistant et appliqué sans modifier les notes 
   assert.match(app, /el\.className = 'tile tile-hold'/);
   assert.match(app, /track\.className = 'hold-track'/);
   assert.match(css, /\.tiles-layer\[data-tile-skin="pulse-rings"\] \.tile-hold \.hold-track/);
+  assert.match(css, /width: clamp\(84px, 22vw, 136px\)/);
+  assert.match(css, /height: clamp\(84px, 22vw, 136px\)/);
+  assert.match(css, /width: 56px;\s*height: 56px;/);
   assert.match(css, /prefers-reduced-motion: reduce/);
 });
