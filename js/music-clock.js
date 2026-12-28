@@ -86,12 +86,16 @@ export class MusicClock {
   /** Met en pause et fige le temps musical courant. */
   pause(mediaTime = null) {
     if (this.state === 'idle' || this.state === 'ended') return;
-    if (mediaTime !== null && Number.isFinite(mediaTime)) {
-      this.currentTime = Math.max(0, mediaTime);
-      this.lastRawMediaTime = this.currentTime;
-    } else if (this.state === 'playing') {
-      this.currentTime = this._predictTime(this.nowFn());
-    }
+    // Snapshot the interpolated clock before considering the callback's media
+    // sample: YouTube may report a stale 150–250ms step when PAUSED fires.
+    const predicted = this.state === 'playing'
+      ? this._predictTime(this.nowFn())
+      : this.currentTime;
+    const hasMediaSample = mediaTime !== null && Number.isFinite(mediaTime) && mediaTime >= 0;
+    this.currentTime = hasMediaSample
+      ? Math.max(predicted, mediaTime)
+      : predicted;
+    if (hasMediaSample) this.lastRawMediaTime = Math.max(this.lastRawMediaTime, mediaTime);
     this.anchorMediaTime = this.currentTime;
     this.anchorPerfMs = this.nowFn();
     this.driftRate = 1;
