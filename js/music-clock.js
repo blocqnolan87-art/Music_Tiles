@@ -86,11 +86,18 @@ export class MusicClock {
   /** Met en pause et fige le temps musical courant. */
   pause(mediaTime = null) {
     if (this.state === 'idle' || this.state === 'ended') return;
-    if (mediaTime !== null && Number.isFinite(mediaTime)) {
-      this.currentTime = Math.max(0, mediaTime);
+    if (this.state === 'playing') {
+      // A YouTube pause callback can carry a stepped/stale getCurrentTime()
+      // value. Never let that coarse observation rewind the interpolated clock.
+      const predicted = this._predictTime(this.nowFn());
+      const observed = mediaTime !== null && Number.isFinite(mediaTime)
+        ? Math.max(0, mediaTime)
+        : predicted;
+      this.currentTime = Math.max(predicted, observed);
+      this.lastRawMediaTime = observed;
+    } else if (mediaTime !== null && Number.isFinite(mediaTime)) {
+      this.currentTime = Math.max(this.currentTime, Math.max(0, mediaTime));
       this.lastRawMediaTime = this.currentTime;
-    } else if (this.state === 'playing') {
-      this.currentTime = this._predictTime(this.nowFn());
     }
     this.anchorMediaTime = this.currentTime;
     this.anchorPerfMs = this.nowFn();
