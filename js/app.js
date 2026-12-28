@@ -486,14 +486,14 @@ async function handleSearchSubmit(event) {
     // Le proxy fonctionne sur un hébergement Node ; GitHub Pages utilise le fallback navigateur.
     try {
       const proxy = await fetch(`/api/youtube/search?q=${encodeURIComponent(raw)}`);
-      if (proxy.ok) data = await proxy.json();
-      else if (![404, 405, 503].includes(proxy.status)) {
-        const error = await proxy.json().catch(() => ({}));
-        throw new Error(error?.message || 'Recherche YouTube indisponible.');
+      if (proxy.ok) {
+        const payload = await proxy.json().catch(() => null);
+        if (payload?.items) data = payload;
       }
-    } catch (error) {
-      if (error instanceof TypeError) data = null;
-      else throw error;
+      // Sur GitHub Pages, la route API n'existe pas : toutes les réponses non valides
+      // doivent laisser passer le fallback YouTube direct dans le navigateur.
+    } catch {
+      data = null;
     }
 
     if (!data) {
@@ -509,13 +509,22 @@ async function handleSearchSubmit(event) {
         videoEmbeddable: 'true', videoSyndicated: 'true',
         safeSearch: 'moderate', relevanceLanguage: 'fr', key: apiKey,
       }).toString();
-      const response = await fetch(url.toString());
-      const payload = await response.json();
+      let response;
+      try {
+        response = await fetch(url.toString());
+      } catch {
+        throw new Error('Safari ne parvient pas à joindre l’API YouTube. Vérifie la connexion et les restrictions de ta clé API.');
+      }
+      const payload = await response.json().catch(() => ({}));
       if (!response.ok) {
         const reason = payload?.error?.errors?.[0]?.reason;
         throw new Error(reason === 'quotaExceeded'
-          ? 'Quota de recherche YouTube atteint pour aujourd’hui.'
-          : payload?.error?.message || `Erreur YouTube ${response.status}`);
+          ? 'Quota YouTube atteint pour aujourd’hui.'
+          : reason === 'keyInvalid'
+            ? 'Clé API invalide. Vérifie la clé Google Cloud.'
+            : reason === 'ipRefererBlocked'
+              ? 'Clé API bloquée : autorise le référent https://blocqnolan87-art.github.io/* dans Google Cloud.'
+              : payload?.error?.message || `Erreur YouTube ${response.status}`);
       }
       data = {
         items: (payload.items || []).map((item) => ({
@@ -542,8 +551,8 @@ async function handleSearchSubmit(event) {
     currentListHeading = `${items.length} résultats YouTube`;
     renderTrackList(items, currentListHeading);
     setSearchStatus('Sélectionne une musique puis appuie sur JOUER.');
-  } catch {
-    setSearchStatus('Connexion indisponible. Essaie un lien YouTube direct ou une piste intégrée.');
+  } catch (error) {
+    setSearchStatus(error?.message || 'Recherche YouTube impossible. Vérifie la clé API et la connexion.');
   } finally {
     els.searchBtn.disabled = false;
   }
