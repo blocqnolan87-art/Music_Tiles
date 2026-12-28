@@ -1994,3 +1994,27 @@ textarea:focus-visible,
     forced-color-adjust: auto;
   }
 }
+
+
+/* NIGHTSHIFT / Keyboard lane focus — visible, lane-specific focus target */
+.touch-lane:focus-visible {
+  position: relative;
+  z-index: 1;
+  outline: 3px solid var(--lane-focus, var(--accent));
+  outline-offset: -4px;
+  background: rgba(200, 255, 88, .08);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .22);
+}
+.touch-lane:nth-child(1) { --lane-focus: var(--lane-1); }
+.touch-lane:nth-child(2) { --lane-focus: var(--lane-2); }
+.touch-lane:nth-child(3) { --lane-focus: var(--lane-3); }
+.touch-lane:nth-child(4) { --lane-focus: var(--lane-4); }
+
+@media (forced-colors: active) {
+  .touch-lane:focus-visible {
+    outline: 3px solid Highlight;
+    outline-offset: -4px;
+    background: Highlight;
+    box-shadow: none;
+  }
+}
