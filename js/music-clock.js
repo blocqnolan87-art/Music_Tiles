@@ -195,12 +195,11 @@ export class MusicClock {
       this.lastRawMediaTime = rawMedia;
     } else {
       // Entre deux paliers YouTube : interpolation monotone fluide
-      const sinceAnchor = (perf - this.anchorPerfMs) / 1000;
-      if (sinceAnchor <= 0.6) {
-        this.currentTime = predicted;
-      } else {
-        this.currentTime = Math.max(this.currentTime, this.anchorMediaTime + 0.6);
-      }
+      // Ne pas plafonner l'interpolation après 600 ms : YouTube peut publier
+      // getCurrentTime() par paliers plus espacés sur mobile / onglet ralenti.
+      // Les vrais buffers sont gelés explicitement via buffer(); ici on garde
+      // une horloge monotone jusqu'à la prochaine mesure média.
+      this.currentTime = Math.max(this.currentTime, predicted);
     }
 
     if (this.duration > 0 && this.currentTime > this.duration) {
@@ -221,10 +220,9 @@ export class MusicClock {
   getRawTime() {
     if (this.state === 'playing') {
       const perf = this.nowFn();
-      const sinceAnchor = (perf - this.anchorPerfMs) / 1000;
-      if (sinceAnchor <= 0.6) {
-        return Math.max(0, this._predictTime(perf));
-      }
+      // Même règle que tick() : continuer l'interpolation entre deux mesures,
+      // sans plafond arbitraire qui fige le gameplay après 600 ms.
+      return Math.max(0, this._predictTime(perf));
     }
     return Math.max(0, this.currentTime);
   }
