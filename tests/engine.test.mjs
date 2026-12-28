@@ -86,6 +86,22 @@ test('MusicClock interpole fluidement entre les paliers YouTube (60 FPS)', () =>
   assert.ok(Math.abs(samples.at(-1) - expected) < 0.01, `dérive trop grande : ${samples.at(-1)} vs ${expected}`);
 });
 
+test('MusicClock ignore un timestamp YouTube périmé reçu au callback de pause', () => {
+  const env = createVirtualEnv({ steppedIntervalMs: 1000 });
+  env.setPlaying(true);
+  env.clock.start(0);
+  env.advance(700);
+  const interpolated = env.clock.getRawTime();
+  assert.ok(interpolated > 0.69);
+
+  // Simule le callback PAUSED qui rapporte encore le dernier palier média (0s).
+  env.setPlaying(false);
+  env.clock.pause(0);
+  assert.ok(Math.abs(env.clock.getRawTime() - interpolated) < 0.001);
+  env.advance(2500);
+  assert.ok(Math.abs(env.clock.getRawTime() - interpolated) < 0.001);
+});
+
 test('MusicClock fige le temps en pause et en buffering, puis reprend sans saut', () => {
   const env = createVirtualEnv({ steppedIntervalMs: 100 });
   env.setPlaying(true);
