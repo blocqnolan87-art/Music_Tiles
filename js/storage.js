@@ -106,6 +106,7 @@ export function loadSettings() {
     releaseTolerance: 'normal',
     soundFx: true,
     phaseMs: 0,
+    tileSkin: 'pulse-rings',
   };
   const saved = readJson(KEYS.SETTINGS, {});
   return {
@@ -114,6 +115,7 @@ export function loadSettings() {
     releaseTolerance: ['strict', 'normal', 'lenient'].includes(saved.releaseTolerance) ? saved.releaseTolerance : defaults.releaseTolerance,
     soundFx: typeof saved.soundFx === 'boolean' ? saved.soundFx : defaults.soundFx,
     phaseMs: Number.isFinite(Number(saved.phaseMs)) ? Math.max(-500, Math.min(500, Number(saved.phaseMs))) : 0,
+    tileSkin: ['classic', 'pulse-rings'].includes(saved.tileSkin) ? saved.tileSkin : defaults.tileSkin,
   };
 }
 
