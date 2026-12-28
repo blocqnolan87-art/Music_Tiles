@@ -685,3 +685,20 @@ test('GameEngine.loadChart ignore les notes mal formées sans casser les notes v
   assert.doesNotThrow(() => engine.loadChart(null, Number.NaN));
   assert.deepEqual(engine.chart, []);
 });
+
+
+test('MusicClock pause ignores a small stale YouTube sample but preserves a real backward seek', () => {
+  const env = createVirtualEnv({ steppedIntervalMs: 1000 });
+  env.setPlaying(true);
+  env.clock.start(0);
+  env.advance(720);
+  env.clock.pause(0.60);
+  assert.ok(Math.abs(env.clock.getRawTime() - 0.72) < 0.001, 'stale sample must not rewind interpolated time');
+  env.advance(5000);
+  assert.ok(Math.abs(env.clock.getRawTime() - 0.72) < 0.001, 'paused clock must remain frozen');
+
+  env.clock.resume(10);
+  env.advance(720);
+  env.clock.pause(8.9);
+  assert.equal(env.clock.getRawTime(), 8.9, 'a large backward jump should remain a seek, not be hidden');
+});
