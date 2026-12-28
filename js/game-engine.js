@@ -341,6 +341,7 @@ export class GameEngine {
   pressLane(lane, pointerY = null, source = {}) {
     if (this.state !== 'playing') return { type: 'ignored' };
     if (!Number.isInteger(lane) || lane < 0 || lane >= LANE_COUNT) return { type: 'ignored' };
+    const safeSource = source && typeof source === 'object' ? source : {};
 
     this.heldLanes.add(lane);
     const musicalTime = this.clock.getMusicalTime();
@@ -357,7 +358,7 @@ export class GameEngine {
     // Priorité 1 : reprendre un maintien suspendu après pause
     const suspended = candidates.find((n) => n.isHold && n.holdState === HOLD_STATES.SUSPENDED);
     if (suspended) {
-      startHold(suspended, musicalTime, source);
+      startHold(suspended, musicalTime, safeSource);
       return { type: 'hold-resume', note: suspended, lane };
     }
 
@@ -397,7 +398,7 @@ export class GameEngine {
 
     // Note longue : démarre le maintien
     if (target.isHold) {
-      startHold(target, musicalTime, source);
+      startHold(target, musicalTime, safeSource);
       const grade = this._gradeFromError(timeError);
       this.lastJudgement = { label: 'MAINTIENS', grade, lane, at: musicalTime };
       return { type: 'hold-start', note: target, grade, lane, timeError, signedError };
