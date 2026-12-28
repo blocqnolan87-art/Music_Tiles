@@ -506,27 +506,82 @@ export class SoundEngine {
     return Math.round(bestErr);
   }
 
+  /**
+   * Instrument de frappe à 4 voix : kick, snare, charley et note pluck.
+   * Les sons sont déclenchés immédiatement au toucher (pas via un timer JS),
+   * avec enveloppes AudioContext pour garder une attaque nette sur iOS.
+   */
   playHitTone(lane, grade, activeTrack = null) {
     if (!this.enabled) return;
     const ctx = this.ensureContext();
-    if (!ctx) return;
-    const now = ctx.currentTime;
+    if (!ctx || !this.masterGain) return;
+
+    const now = ctx.currentTime + 0.003;
+    const perfect = grade === 'PERFECT';
+    const velocity = perfect ? 0.2 : grade === 'SUPER' ? 0.15 : 0.11;
+    const makeVoice = (type, frequency, peak, attack, decay, endFrequency = frequency) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(frequency, now);
+      if (endFrequency !== frequency) {
+        osc.frequency.exponentialRampToValueAtTime(Math.max(20, endFrequency), now + decay);
+      }
+      gain.gain.setValueAtTime(0.0001, now);
+      gain.gain.exponentialRampToValueAtTime(Math.max(0.001, peak), now + attack);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + decay);
+      osc.connect(gain);
+      gain.connect(this.masterGain);
+      osc.start(now);
+      osc.stop(now + decay + 0.015);
+    };
+
+    const safeLane = ((Number(lane) || 0) % 4 + 4) % 4;
+    if (safeLane === 0) {
+      // Kick court et grave : pitch-drop pour une attaque physique.
+      makeVoice('sine', 145, velocity * 0.95, 0.004, 0.13, 43);
+      makeVoice('triangle', 58, velocity * 0.2, 0.002, 0.055);
+      return;
+    }
+
+    if (safeLane === 1 || safeLane === 2) {
+      // Snare / charley : bruit filtré, créé en mémoire, sans fichier externe.
+      if (typeof ctx.createBuffer === 'function' && typeof ctx.createBufferSource === 'function' && typeof ctx.createBiquadFilter === 'function') {
+        const duration = safeLane === 1 ? 0.14 : 0.055;
+        const frames = Math.max(1, Math.floor(ctx.sampleRate * duration));
+        const buffer = ctx.createBuffer(1, frames, ctx.sampleRate);
+        const data = buffer.getChannelData(0);
+        for (let i = 0; i < frames; i++) {
+          const fade = Math.pow(1 - i / frames, safeLane === 1 ? 2.4 : 4.5);
+          data[i] = (Math.random() * 2 - 1) * fade;
+        }
+        const noise = ctx.createBufferSource();
+        const filter = ctx.createBiquadFilter();
+        const gain = ctx.createGain();
+        noise.buffer = buffer;
+        filter.type = safeLane === 1 ? 'bandpass' : 'highpass';
+        filter.frequency.setValueAtTime(safeLane === 1 ? 1850 : 6800, now);
+        filter.Q.value = safeLane === 1 ? 0.8 : 0.5;
+        gain.gain.setValueAtTime(0.0001, now);
+        gain.gain.exponentialRampToValueAtTime(velocity * (safeLane === 1 ? 0.72 : 0.42), now + 0.003);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+        noise.connect(filter);
+        filter.connect(gain);
+        gain.connect(this.masterGain);
+        noise.start(now);
+        noise.stop(now + duration + 0.01);
+      } else {
+        makeVoice('triangle', safeLane === 1 ? 190 : 920, velocity * 0.65, 0.003, 0.09);
+      }
+      if (safeLane === 1) makeVoice('triangle', 185, velocity * 0.42, 0.002, 0.085, 105);
+      return;
+    }
+
+    // Quatrième voie : note courte accordée à la tonalité de la piste.
     const root = activeTrack?.rootMidi ?? 57;
     const scale = activeTrack?.scale ?? [0, 2, 4, 7, 9, 12];
-    const midi = root + 12 + scale[lane % scale.length];
-    const freq = midiHz(midi);
-
-    const osc = ctx.createOscillator();
-    const gain = ctx.createGain();
-    osc.type = grade === 'PERFECT' ? 'triangle' : 'sine';
-    osc.frequency.setValueAtTime(freq, now);
-    gain.gain.setValueAtTime(0.0001, now);
-    gain.gain.exponentialRampToValueAtTime(grade === 'PERFECT' ? 0.16 : 0.1, now + 0.006);
-    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.18);
-    osc.connect(gain);
-    gain.connect(this.masterGain);
-    osc.start(now);
-    osc.stop(now + 0.2);
+    const midi = root + 12 + scale[3 % scale.length];
+    makeVoice(perfect ? 'triangle' : 'sine', midiHz(midi), velocity * 0.8, 0.004, 0.16, midiHz(midi) * 0.985);
   }
 
   playMissTone() {
