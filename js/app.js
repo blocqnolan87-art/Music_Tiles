@@ -30,6 +30,7 @@ import {
 } from './audio-analyzer.js';
 
 const $ = (id) => document.getElementById(id);
+const YOUTUBE_API_KEY_STORAGE = 'musicTilesYouTubeKeyV1';
 
 const els = {
   shell: $('appShell'),
@@ -40,6 +41,9 @@ const els = {
   searchInput: $('searchInput'),
   searchBtn: $('searchBtn'),
   searchStatus: $('searchStatus'),
+  youtubeApiKey: $('youtubeApiKey'),
+  saveYoutubeApiKey: $('saveYoutubeApiKey'),
+  clearYoutubeApiKey: $('clearYoutubeApiKey'),
   listHeading: $('listHeading'),
   trackList: $('trackList'),
   quickAudioInput: $('quickAudioInput'),
@@ -403,9 +407,30 @@ function selectTrack(track) {
 
 async function enrichYouTubeMetadata(videoId) {
   try {
-    const res = await fetch(`/api/youtube/video?id=${encodeURIComponent(videoId)}`);
-    if (!res.ok) return;
-    const data = await res.json();
+    let data = null;
+    try {
+      const res = await fetch(`/api/youtube/video?id=${encodeURIComponent(videoId)}`);
+      if (res.ok) data = await res.json();
+    } catch {
+      // Static hosting: use the browser key fallback below.
+    }
+    if (!data) {
+      const apiKey = localStorage.getItem(YOUTUBE_API_KEY_STORAGE)?.trim();
+      if (!apiKey) return;
+      const url = new URL('https://youtube.googleapis.com/youtube/v3/videos');
+      url.search = new URLSearchParams({ part: 'snippet', id: videoId, key: apiKey }).toString();
+      const res = await fetch(url.toString());
+      const payload = await res.json();
+      const snippet = payload?.items?.[0]?.snippet;
+      if (!res.ok || !snippet) return;
+      data = {
+        title: snippet.title,
+        channel: snippet.channelTitle || 'YouTube',
+        thumbnail: snippet.thumbnails?.high?.url || snippet.thumbnails?.medium?.url || snippet.thumbnails?.default?.url || '',
+        tags: snippet.tags || [],
+        description: snippet.description || '',
+      };
+    }
     if (selectedTrack?.videoId !== videoId) return;
     const savedCal = getTrackCalibration(selectedTrack.id);
     if (!savedCal) {
@@ -457,13 +482,51 @@ async function handleSearchSubmit(event) {
   els.searchBtn.disabled = true;
   setSearchStatus('Recherche en cours…');
   try {
-    const res = await fetch(`/api/youtube/search?q=${encodeURIComponent(raw)}`);
-    const data = await res.json();
-    if (!res.ok) {
-      setSearchStatus(data?.message || 'Recherche indisponible.');
-      return;
+    let data = null;
+    // Le proxy fonctionne sur un hébergement Node ; GitHub Pages utilise le fallback navigateur.
+    try {
+      const proxy = await fetch(`/api/youtube/search?q=${encodeURIComponent(raw)}`);
+      if (proxy.ok) data = await proxy.json();
+      else if (![404, 405, 503].includes(proxy.status)) {
+        const error = await proxy.json().catch(() => ({}));
+        throw new Error(error?.message || 'Recherche YouTube indisponible.');
+      }
+    } catch (error) {
+      if (error instanceof TypeError) data = null;
+      else throw error;
     }
-    const items = (data.items || []).map((item) => ({
+
+    if (!data) {
+      const apiKey = localStorage.getItem(YOUTUBE_API_KEY_STORAGE)?.trim();
+      if (!apiKey) {
+        els.settingsSheet.hidden = false;
+        setSearchStatus('Ajoute ta clé YouTube dans Réglages pour rechercher par titre ou artiste.');
+        return;
+      }
+      const url = new URL('https://youtube.googleapis.com/youtube/v3/search');
+      url.search = new URLSearchParams({
+        part: 'snippet', q: raw, type: 'video', maxResults: '12',
+        videoEmbeddable: 'true', videoSyndicated: 'true',
+        safeSearch: 'moderate', relevanceLanguage: 'fr', key: apiKey,
+      }).toString();
+      const response = await fetch(url.toString());
+      const payload = await response.json();
+      if (!response.ok) {
+        const reason = payload?.error?.errors?.[0]?.reason;
+        throw new Error(reason === 'quotaExceeded'
+          ? 'Quota de recherche YouTube atteint pour aujourd’hui.'
+          : payload?.error?.message || `Erreur YouTube ${response.status}`);
+      }
+      data = {
+        items: (payload.items || []).map((item) => ({
+          id: item.id?.videoId,
+          title: item.snippet?.title,
+          channel: item.snippet?.channelTitle || 'YouTube',
+          thumbnail: item.snippet?.thumbnails?.high?.url || item.snippet?.thumbnails?.medium?.url || item.snippet?.thumbnails?.default?.url || '',
+        })),
+      };
+    }
+    const items = (data.items || []).filter((item) => item.id).map((item) => ({
       id: `yt:${item.id}`,
       videoId: item.id,
       title: item.title,
@@ -1291,6 +1354,25 @@ window.addEventListener('resize', () => {
 
 /* ==================== INIT ==================== */
 
+els.youtubeApiKey.value = localStorage.getItem(YOUTUBE_API_KEY_STORAGE) || '';
+els.saveYoutubeApiKey.addEventListener('click', () => {
+  const key = els.youtubeApiKey.value.trim();
+  if (!key) {
+    setSearchStatus('Colle ta clé API avant de l’enregistrer.');
+    return;
+  }
+  try {
+    localStorage.setItem(YOUTUBE_API_KEY_STORAGE, key);
+    setSearchStatus('Clé YouTube enregistrée sur cet appareil. Tu peux rechercher.');
+  } catch {
+    setSearchStatus('Stockage indisponible dans Safari. Autorise le stockage du site.');
+  }
+});
+els.clearYoutubeApiKey.addEventListener('click', () => {
+  localStorage.removeItem(YOUTUBE_API_KEY_STORAGE);
+  els.youtubeApiKey.value = '';
+  setSearchStatus('Clé YouTube effacée de cet appareil.');
+});
 els.homeGlobalBest.textContent = formatScore(getGlobalBest());
 selectTrack(BUILTIN_TRACKS[0]);
 renderTrackList(BUILTIN_TRACKS, 'Essai immédiat');
