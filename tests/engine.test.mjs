@@ -599,3 +599,24 @@ test('buildChartFromAudioGroups ignore les groupes mal formés sans produire de 
   }
   assert.deepEqual(buildChartFromAudioGroups(null).notes, []);
 });
+
+
+test('buildChartFromAudioGroups respecte la fin du fichier et tronque les notes longues', () => {
+  const chart = buildChartFromAudioGroups([
+    { time: 3.5, items: [{ band: 0, flux: 1, duration: 2 }] },
+    { time: 3.9, items: [{ band: 1, flux: 0.9, duration: 1 }] },
+    { time: 4, items: [{ band: 2, flux: 0.8, duration: 1 }] },
+    { time: 5, items: [{ band: 3, flux: 0.7, duration: 1 }] },
+  ], { difficulty: 'normal', duration: 4 });
+
+  assert.equal(chart.notes.length, 2, 'les attaques à la fin ou après le fichier sont exclues');
+  const [longNote, edgeNote] = chart.notes;
+  assert.equal(longNote.isHold, true);
+  assert.ok(Math.abs(longNote.endTime - 4) < 0.0001, 'la note longue doit finir avec le fichier');
+  assert.equal(edgeNote.isHold, false, 'un reliquat trop court ne doit pas devenir une note longue');
+  assert.ok(edgeNote.endTime <= 4, 'aucune note ne doit dépasser la durée du morceau');
+  for (const note of chart.notes) {
+    assert.ok(note.time < chart.durationSeconds);
+    assert.ok(note.endTime <= chart.durationSeconds);
+  }
+});
