@@ -571,3 +571,31 @@ test('MusicClock continue de figer explicitement le temps pendant un vrai buffer
   assert.ok(Math.abs(env.clock.getMusicalTime() - frozen) < 0.001);
   assert.ok(Math.abs(env.clock.tick().musicalTime - frozen) < 0.001);
 });
+
+test('buildChartFromAudioGroups ignore les groupes mal formés sans produire de voie ou temps invalides', () => {
+  const groups = [
+    null,
+    { time: Number.NaN, items: [{ band: 0, flux: 1, duration: 0 }] },
+    { time: 0.5, items: null },
+    { time: 1, items: [{ band: 1, flux: Number.NaN, duration: 0 }] },
+    { time: 1.5, items: [{ band: 8, flux: 0.8, duration: 0.5 }] },
+    { time: 2, items: [{ band: 2, flux: 0.7, duration: 0.4 }] },
+  ];
+
+  const chart = buildChartFromAudioGroups(groups, {
+    difficulty: 'normal',
+    duration: Number.NaN,
+    startTimeSeconds: Number.NaN,
+    laneProfiles: [[99, -1, 8, 2]],
+  });
+
+  assert.equal(chart.durationSeconds, 120);
+  assert.ok(chart.notes.length >= 1);
+  for (const note of chart.notes) {
+    assert.ok(Number.isFinite(note.time));
+    assert.ok(Number.isFinite(note.endTime));
+    assert.ok(note.lane >= 0 && note.lane < 4);
+    assert.ok(Number.isInteger(note.lane));
+  }
+  assert.deepEqual(buildChartFromAudioGroups(null).notes, []);
+});
