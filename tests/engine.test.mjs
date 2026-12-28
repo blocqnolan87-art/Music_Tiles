@@ -615,3 +615,22 @@ test('buildChartFromAudioGroups ignore les groupes mal formés sans produire de 
   }
   assert.deepEqual(buildChartFromAudioGroups(null).notes, []);
 });
+
+test('MusicClock ignore un timestamp YouTube périmé au callback de pause', () => {
+  let perfMs = 0;
+  let reportedMediaSec = 0;
+  const clock = new MusicClock({
+    nowFn: () => perfMs,
+    mediaTimeFn: () => reportedMediaSec,
+  });
+
+  clock.start(0);
+  perfMs = 700; // l’horloge interpolée a avancé, YouTube n’a pas encore publié son palier
+  const beforePause = clock.getRawTime();
+  assert.ok(Math.abs(beforePause - 0.7) < 0.001);
+
+  clock.pause(reportedMediaSec); // callback PAUSED transmet encore 0
+  assert.ok(Math.abs(clock.getRawTime() - beforePause) < 0.001);
+  perfMs = 5000;
+  assert.ok(Math.abs(clock.getRawTime() - beforePause) < 0.001, 'le temps doit rester figé');
+});
