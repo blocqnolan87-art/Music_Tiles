@@ -1384,3 +1384,37 @@ button:focus-visible, input:focus-visible {
     animation-duration: 0.01ms !important;
   }
 }
+
+
+/* Ajustements interface mobile — dock et hiérarchie proches de la maquette */
+@media (max-width: 899px) {
+  .top-bar { height: 64px; padding-inline: 20px; }
+  .wordmark { font-size: 20px; letter-spacing: 0.015em; }
+  .icon-btn { gap: 9px; padding-inline: 10px; font-size: 15px; }
+  .icon-btn svg { width: 24px; height: 24px; }
+  .home-browse { padding: 18px 16px 0; }
+  .search-form { gap: 10px; }
+  .search-input { height: 58px; padding-inline: 16px; border-radius: 16px; font-size: 16px; }
+  .btn-search { flex-basis: 58px; height: 58px; border-radius: 16px; }
+  .btn-search svg { width: 23px; height: 23px; }
+  .search-status { margin-top: 8px; }
+  .section-row { padding: 10px 2px 14px; }
+  .list-heading { font-size: 15px; }
+  .text-action { font-size: 14px; }
+  .track-item { grid-template-columns: 68px minmax(0,1fr) auto; gap: 12px; min-height: 78px; padding: 12px 6px; }
+  .track-thumb { width: 68px; height: 54px; border-radius: 9px; }
+  .track-title { font-size: 16px; }
+  .track-sub { font-size: 13px; margin-top: 4px; }
+  .home-cta-panel { padding: 14px 16px calc(16px + env(safe-area-inset-bottom)); gap: 14px; }
+  .selected-thumb-wrap { width: 68px; height: 52px; border-radius: 9px; }
+  .selected-title { font-size: 16px; }
+  .selected-sub { font-size: 13px; }
+  .btn-play { height: 64px; border-radius: 16px; font-size: 17px; }
+}
+.beat-sync-btn {
+  display: block; width: 100%; min-height: 44px; margin: 8px 0 0;
+  padding: 9px 14px; border-radius: 11px; border: 1px solid var(--line-strong);
+  background: var(--surface-elev); color: var(--text); font: inherit;
+  font-size: 13px; font-weight: 700; touch-action: manipulation;
+}
+.beat-sync-btn:active { background: rgba(56,189,248,.16); }
