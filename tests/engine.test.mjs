@@ -213,9 +213,16 @@ test('HoldManager : progression exacte, relâchement trop tôt vs réussi vs tol
   assert.equal(early.grade, 'GOOD');
   assert.ok(Math.abs(early.progress - 0.3) < 0.001);
 
-  // Relâché dans la tolérance -> succès
-  const ok = releaseHold({ ...note }, 2.94, RELEASE_TOLERANCES.normal);
+  // Même proche de la fin, un relâchement anticipé reste proportionnel.
+  const nearEnd = releaseHold({ ...note }, 2.94, RELEASE_TOLERANCES.normal);
+  assert.equal(nearEnd.success, true);
+  assert.equal(nearEnd.partial, true);
+  assert.ok(Math.abs(nearEnd.progress - 0.94) < 0.001);
+
+  // Après la fin, la tolérance tactile valide le maintien complet.
+  const ok = releaseHold({ ...note }, 3.04, RELEASE_TOLERANCES.normal);
   assert.equal(ok.success, true);
+  assert.equal(ok.partial, undefined);
   assert.equal(ok.grade, 'PERFECT');
 
   // Le mode strict et le mode souple accordent tous deux un crédit avant la fin.
