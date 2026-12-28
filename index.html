@@ -786,7 +786,7 @@ function hit(lane,pointerY=null){
  const t=touched||possible[0];
  const mode=$('difficulty').value,windowSize=mode==='easy'?156:mode==='hard'?92:124;
  const delta=Math.abs(t.y+t.height-lineY);
- if(t.holdDuration>.20&&delta>windowSize&&!touched){$('feedback').textContent='Prépare-toi… maintiens au passage de la ligne';return;}
+ if(t.holdDuration>.20&&delta>windowSize){$('feedback').textContent='Prépare-toi… maintiens au passage de la ligne';return;}
  // Grande fenêtre de timing ; un toucher direct sur la tuile reste prioritaire.
  if(delta>windowSize&&!touched){if(loseLife('Timing trop tôt ou trop tard'))endGame('Plus de vies');return}
  if(t.pausedHold){t.pausedHold=false;t.holding=true;t.holdEndMediaTime=getMediaTime()+Math.max(.08,t.holdRemaining||t.holdDuration);t.el.classList.add('holding');heldLanes.add(lane);$('feedback').textContent='MAINTIENS…';return}
