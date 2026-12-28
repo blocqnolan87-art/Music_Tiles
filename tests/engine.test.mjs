@@ -620,3 +620,30 @@ test('buildChartFromAudioGroups respecte la fin du fichier et tronque les notes 
     assert.ok(note.endTime <= chart.durationSeconds);
   }
 });
+
+
+test('generateChart ne laisse jamais une note longue dépasser la durée audio', () => {
+  for (const durationSeconds of [8, 17.3, 61]) {
+    for (const difficulty of ['easy', 'normal', 'hard']) {
+      const chart = generateChart({
+        trackId: `boundary-${durationSeconds}`,
+        title: 'Electro boundary test',
+        bpm: 128,
+        difficulty,
+        durationSeconds,
+      });
+      assert.equal(chart.durationSeconds, durationSeconds);
+      assert.ok(chart.notes.length > 0);
+      for (const note of chart.notes) {
+        assert.ok(note.time < durationSeconds, `attaque hors durée: ${note.time}`);
+        assert.ok(note.endTime <= durationSeconds + 0.0001,
+          `note ${note.id} dépasse ${durationSeconds}s: ${note.endTime}`);
+        if (note.isHold) assert.ok(note.duration >= 0.22);
+      }
+    }
+  }
+
+  const fallback = generateChart({ durationSeconds: Number.NaN, startTimeSeconds: Number.NaN });
+  assert.equal(fallback.durationSeconds, 180);
+  assert.ok(fallback.notes.every((note) => Number.isFinite(note.time) && Number.isFinite(note.endTime)));
+});
