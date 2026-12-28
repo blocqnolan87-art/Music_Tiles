@@ -1,4 +1,4 @@
-const CACHE = 'music-tiles-shell-v32';
+const CACHE = 'music-tiles-shell-v33';
 const FILES = [
   './',
   './index.html',
