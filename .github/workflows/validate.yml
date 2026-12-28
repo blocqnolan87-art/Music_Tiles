@@ -81,7 +81,11 @@ jobs:
             "calibré sur 4 taps YouTube",
             "const beats=currentVibe==='chill'?2:currentVibe==='rap'?1.5:currentVibe==='rock'?2:2",
             "return beatSeconds*beats",
-            "Math.min(360,(lineY/travelSeconds)*duration",
+            "Math.max(64,(lineY/travelSeconds)*duration",
+            "holdSpeed",
+            "t.holdSpeed*holdElapsed",
+            "Math.max(0,(lineY-t.holdStartY)/t.holdDuration)",
+
             "Clean arcade visual direction",
             "Lecture déplacée · synchronisation recalée",
             "Vitesse YouTube verrouillée à 1×",
