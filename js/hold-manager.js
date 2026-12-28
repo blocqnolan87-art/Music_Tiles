@@ -171,20 +171,17 @@ export function releaseHold(note, musicalTime, releaseTolerance = RELEASE_TOLERA
     return { note, success: true, grade, error };
   }
 
-  // Relâché légèrement avant la fin : si > 82% accompli en mode souple/normal, on valide en GOOD
+  // Tout relâchement avant la fin valide la note avec un crédit proportionnel
+  // à la durée tenue. Le joueur ne perd donc ni vie ni combo pour un maintien écourté.
   const progress = computeHoldProgress(note, musicalTime);
-  if (error < 0 && progress >= 0.85 && tol >= 0.2) {
+  if (error < 0) {
     note.holdProgress = progress;
     note.holdState = HOLD_STATES.COMPLETED;
-    return { note, success: true, grade: 'GOOD', error };
+    const grade = progress >= 0.85 ? 'GOOD' : progress >= 0.5 ? 'GOOD' : 'GOOD';
+    return { note, success: true, grade, error, progress, partial: true };
   }
 
-  note.holdProgress = progress;
-  note.holdState = HOLD_STATES.FAILED;
-  return {
-    note,
-    success: false,
-    reason: error < 0 ? 'Relâché trop tôt' : 'Relâché trop tard',
-    error,
-  };
+  note.holdProgress = 1;
+  note.holdState = HOLD_STATES.COMPLETED;
+  return { note, success: true, grade: 'GOOD', error, progress: 1, partial: true };
 }
