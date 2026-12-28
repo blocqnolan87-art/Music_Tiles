@@ -647,3 +647,24 @@ test('generateChart ne laisse jamais une note longue dépasser la durée audio',
   assert.equal(fallback.durationSeconds, 180);
   assert.ok(fallback.notes.every((note) => Number.isFinite(note.time) && Number.isFinite(note.endTime)));
 });
+
+
+test('GameEngine.loadChart ignore les notes mal formées sans casser les notes valides', () => {
+  const env = createVirtualEnv({ steppedIntervalMs: 16 });
+  const engine = new GameEngine({ clock: env.clock, stageHeight: 700 });
+  engine.loadChart([
+    null,
+    { id: 'bad-time', time: Number.NaN, lane: 0, duration: 0 },
+    { id: 'bad-lane', time: 1, lane: 4, duration: 0 },
+    { id: 'fractional-lane', time: 1.5, lane: 1.5, duration: 0 },
+    { id: 'negative-duration', time: 2, lane: 1, duration: -1 },
+    { id: 'valid-tap', time: 2.5, lane: 2, duration: 0 },
+    { id: 'valid-hold', time: 3, lane: 3, duration: 1 },
+  ], Number.NaN);
+
+  assert.deepEqual(engine.chart.map((note) => note.id), ['valid-tap', 'valid-hold']);
+  assert.equal(engine.chart[1].isHold, true);
+  assert.equal(engine.chart[1].endTime, 4);
+  assert.doesNotThrow(() => engine.loadChart(null, Number.NaN));
+  assert.deepEqual(engine.chart, []);
+});
