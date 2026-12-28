@@ -228,7 +228,7 @@ const $=id=>document.getElementById(id);
 const KEY='musicTilesYouTubeKeyV1',BEST='musicTilesBestV2',BPM_KEY='musicTilesBpmV1',DIFF_KEY='musicTilesDifficultyV1';
 let yt=null,ytReady=false,videoId='',videoTitle='',videoThumb='',localAudioMode=false,localAudioUrl='',audioSourceNode=null,analyser=null,frequencyData=null,lastAudioHit=0,energyFloor=0,energyPeak=0,running=false,paused=false,raf=0,lastFrame=0,lastSpawn=0,tiles=[],score=0,combo=0,hits=0,misses=0,lives=3,beat=0,spawnEvery=500,travelMs=1450,spawnTimer=0;
 let currentVibe='cosmic',vibeLabel='Ambiance cosmique',vibeHint='Palette néon par défaut';
-let songTempoBpm=112,tempoSource='estimation de style';
+let songTempoBpm=112,tempoSource='estimation de style',tempoUserOverride=false;
 let waitingForPlayback=false,audioCtx=null,lastScheduledBeat=-1,gameStartMediaTime=0,beatOffset=0,tapTimes=[],soundEnabled=false;
 let audioChart=[],audioChartGroups=[],audioChartCursor=0,audioChartReady=false,audioChartTravel=1.5,audioAnalysisToken=0,heldLanes=new Set(),gameRunToken=0;
 let audioLaneProfiles=[],audioFingerprint=0,lastClockMedia=null,lastClockPerf=0;
@@ -448,7 +448,7 @@ const savedBpm=Number(storageGet(BPM_KEY));if(savedBpm>=60&&savedBpm<=220)$('bpm
 const savedDifficulty=storageGet(DIFF_KEY);if(['easy','normal','hard'].includes(savedDifficulty))$('difficulty').value=savedDifficulty;
 function applyYouTubeTempo(value,source='réglage manuel'){
  const bpm=Math.max(60,Math.min(220,Math.round(Number(value)||120)));
- $('bpm').value=String(bpm);songTempoBpm=bpm;tempoSource=source;storageSet(BPM_KEY,bpm);
+ $('bpm').value=String(bpm);songTempoBpm=bpm;tempoSource=source;tempoUserOverride=true;storageSet(BPM_KEY,bpm);
  if(running&&!localAudioMode){
   const now=getMediaTime(),beatSeconds=60/bpm,nearest=Math.round((now-beatOffset)/beatSeconds);
   beatOffset=now-nearest*beatSeconds;lastScheduledBeat=nearest;clearTiles();
@@ -602,13 +602,13 @@ async function refineVibeFromYouTube(id,title){
   const response=await fetch(u.toString());if(!response.ok)return;
   const data=await response.json();const snippet=data.items?.[0]?.snippet;if(!snippet)return;
   const metadata=[title,snippet.title,snippet.channelTitle,(snippet.tags||[]).join(' '),(snippet.description||'').slice(0,900)].join(' ');
-  if(videoId===id){applyVibe(detectVibe(metadata));songArrangement=makeArrangement(title,id,currentVibe);const bpmMatch=metadata.match(/(\d{2,3})\s*(?:BPM|beats?\s*per\s*minute)\b/i);const explicitBpm=bpmMatch?Number(bpmMatch[1]):0;const styleTempo={electro:128,rap:92,rock:122,pop:118,chill:84,cosmic:110};songTempoBpm=explicitBpm>=60&&explicitBpm<=200?explicitBpm:styleTempo[currentVibe]||110;tempoSource=explicitBpm>=60&&explicitBpm<=200?'BPM indiqué dans les métadonnées':'tempo de départ estimé par style';$('bpm').value=String(songTempoBpm);storageSet(BPM_KEY,songTempoBpm);$('vibeHint').textContent='Tempo '+songTempoBpm+' BPM · '+tempoSource+' · Tiles longues incluses';}
+  if(videoId===id){applyVibe(detectVibe(metadata));songArrangement=makeArrangement(title,id,currentVibe);const bpmMatch=metadata.match(/(\d{2,3})\s*(?:BPM|beats?\s*per\s*minute)\b/i);const explicitBpm=bpmMatch?Number(bpmMatch[1]):0;const styleTempo={electro:128,rap:92,rock:122,pop:118,chill:84,cosmic:110};if(!tempoUserOverride){songTempoBpm=explicitBpm>=60&&explicitBpm<=200?explicitBpm:styleTempo[currentVibe]||110;tempoSource=explicitBpm>=60&&explicitBpm<=200?'BPM indiqué dans les métadonnées':'tempo de départ estimé par style';$('bpm').value=String(songTempoBpm);storageSet(BPM_KEY,songTempoBpm);}$('vibeHint').textContent='Tempo '+songTempoBpm+' BPM · '+tempoSource+' · Tiles longues incluses';}
  }catch(error){/* Keep the first title-based theme if metadata is unavailable. */}
 }
 function selectVideo(id,title,thumb){
  audioAnalysisToken++;audioChartReady=false;audioChartGroups=[];audioChart=[];audioLaneProfiles=[];audioFingerprint=0;
  if(running||paused||waitingForPlayback)endGame('Morceau changé');
- if(localAudioMode){$('localAudio').pause();localAudioMode=false;}videoId=id;videoTitle=title;videoThumb=thumb;$('selectedThumb').style.display='block';
+ if(localAudioMode){$('localAudio').pause();localAudioMode=false;}videoId=id;videoTitle=title;videoThumb=thumb;tempoUserOverride=false;$('selectedThumb').style.display='block';
  applyVibe(detectVibe(title));
  songArrangement=makeArrangement(title,id,currentVibe);
  const styleTempo={electro:128,rap:92,rock:122,pop:118,chill:84,cosmic:110};songTempoBpm=styleTempo[currentVibe]||110;tempoSource='tempo de départ estimé par style';$('bpm').value=String(songTempoBpm);storageSet(BPM_KEY,songTempoBpm);
