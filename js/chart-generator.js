@@ -462,7 +462,16 @@ export function buildChartFromAudioGroups(groups, {
         duration: Math.max(0, event.duration ?? 0),
       })),
     }))
-    .filter((group) => group.items.length > 0)
+    .filter((group) => group.items.length > 0 && group.time < safeDurationSeconds)
+    .map((group) => ({
+      ...group,
+      // Une attaque peut être détectée près de la fin du fichier : une note
+      // longue ne doit jamais dépasser la durée réellement disponible.
+      items: group.items.map((event) => ({
+        ...event,
+        duration: Math.min(event.duration, Math.max(0, safeDurationSeconds - group.time)),
+      })),
+    }))
     .sort((a, b) => a.time - b.time);
 
   for (const group of sortedGroups) {
