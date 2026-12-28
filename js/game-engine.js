@@ -431,7 +431,7 @@ export class GameEngine {
     this.activeNotes = this.activeNotes.filter((n) => n !== activeHold);
 
     if (result.success) {
-      this._recordHit(activeHold, result.grade || 'SUPER', true, result.partial ? Math.max(0.2, result.progress ?? 1) : 1);
+      this._recordHit(activeHold, result.grade || 'SUPER', true, result.partial ? Math.max(0, Math.min(1, result.progress ?? 0)) : 1);
       return {
         type: 'hold-complete',
         note: activeHold,
