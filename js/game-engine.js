@@ -158,15 +158,26 @@ export class GameEngine {
    * @param {number} [startTime]
    */
   loadChart(notes, startTime = 0) {
-    this.chart = notes
-      .map((n) => initHoldNote({ ...n }))
+    const safeStartTime = Number.isFinite(startTime) ? Math.max(0, startTime) : 0;
+    this.chart = (Array.isArray(notes) ? notes : [])
+      .filter((note) => note && typeof note === 'object')
+      .filter((note) => Number.isFinite(note.time) && note.time >= 0)
+      .filter((note) => Number.isInteger(note.lane) && note.lane >= 0 && note.lane < LANE_COUNT)
+      .map((note) => {
+        const rawDuration = Number.isFinite(note.duration)
+          ? note.duration
+          : Number.isFinite(note.endTime) ? note.endTime - note.time : 0;
+        if (rawDuration < 0) return null;
+        return initHoldNote({ ...note, duration: rawDuration });
+      })
+      .filter(Boolean)
       .sort((a, b) => a.time - b.time || a.lane - b.lane);
     this.activeNotes = [];
     this.heldLanes.clear();
     this.chartCursor = 0;
 
     // Ignore les notes déjà passées avant l'heure de départ
-    while (this.chartCursor < this.chart.length && this.chart[this.chartCursor].time < startTime - 0.05) {
+    while (this.chartCursor < this.chart.length && this.chart[this.chartCursor].time < safeStartTime - 0.05) {
       this.chartCursor++;
     }
 
