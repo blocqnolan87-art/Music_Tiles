@@ -431,7 +431,7 @@ export class GameEngine {
     this.activeNotes = this.activeNotes.filter((n) => n !== activeHold);
 
     if (result.success) {
-      this._recordHit(activeHold, result.grade || 'SUPER', true);
+      this._recordHit(activeHold, result.grade || 'SUPER', true, result.partial ? Math.max(0.2, result.progress ?? 1) : 1);
       return {
         type: 'hold-complete',
         note: activeHold,
@@ -513,7 +513,7 @@ export class GameEngine {
     return 'GOOD';
   }
 
-  _recordHit(note, grade, isHoldCompletion) {
+  _recordHit(note, grade, isHoldCompletion, completionFactor = 1) {
     this.hits++;
     this.combo++;
     if (this.combo > this.maxCombo) this.maxCombo = this.combo;
@@ -525,7 +525,7 @@ export class GameEngine {
     const multiplier = 1 + Math.min(3, Math.floor(this.combo / 15)) * 0.25;
     const base = isHoldCompletion ? 240 : (note.accent ? 160 : 100);
     const gradeFactor = grade === 'PERFECT' ? 1.25 : grade === 'SUPER' ? 1.0 : 0.72;
-    this.score += Math.round(base * gradeFactor * multiplier);
+    this.score += Math.round(base * gradeFactor * multiplier * Math.max(0.2, Math.min(1, completionFactor)));
 
     this.lastJudgement = {
       label: isHoldCompletion ? 'HOLD PARFAIT' : (grade === 'PERFECT' ? 'PARFAIT' : grade === 'SUPER' ? 'SUPER' : 'BIEN'),
