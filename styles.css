@@ -1956,3 +1956,41 @@ textarea:focus-visible,
     box-shadow: none;
   }
 }
+
+
+/* NIGHTSHIFT / Tile lane signature — repère discret intégré à chaque note */
+.tile[data-lane] {
+  --tile-lane-signal: var(--lane-1);
+}
+.tile[data-lane="0"] { --tile-lane-signal: var(--lane-1); }
+.tile[data-lane="1"] { --tile-lane-signal: var(--lane-2); }
+.tile[data-lane="2"] { --tile-lane-signal: var(--lane-3); }
+.tile[data-lane="3"] { --tile-lane-signal: var(--lane-4); }
+
+.tile[data-lane]::before {
+  content: "";
+  position: absolute;
+  z-index: 2;
+  inset: 0 auto 0 0;
+  width: 3px;
+  background: var(--tile-lane-signal);
+  box-shadow: 0 0 9px color-mix(in srgb, var(--tile-lane-signal) 62%, transparent);
+  opacity: .88;
+  pointer-events: none;
+}
+
+@media (max-width: 360px) {
+  .tile[data-lane]::before { width: 2px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tile[data-lane]::before { box-shadow: none; }
+}
+
+@media (forced-colors: active) {
+  .tile[data-lane]::before {
+    background: CanvasText;
+    box-shadow: none;
+    forced-color-adjust: auto;
+  }
+}
