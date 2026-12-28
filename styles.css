@@ -2009,8 +2009,8 @@ textarea:focus-visible,
   right: auto;
   top: 50%;
   bottom: auto;
-  width: clamp(24px, 5.2vw, 42px);
-  height: clamp(24px, 5.2vw, 42px);
+  width: clamp(48px, 10vw, 68px);
+  height: clamp(48px, 10vw, 68px);
   border: 2px solid var(--tile-lane);
   border-radius: 50%;
   background: rgba(12, 14, 24, .72);
@@ -2024,8 +2024,8 @@ textarea:focus-visible,
   position: absolute;
   left: 50%;
   top: 50%;
-  width: clamp(10px, 2.2vw, 18px);
-  height: clamp(10px, 2.2vw, 18px);
+  width: clamp(20px, 4.2vw, 30px);
+  height: clamp(20px, 4.2vw, 30px);
   border: 1px solid rgba(255,255,255,.82);
   border-radius: 50%;
   background: transparent;
@@ -2045,18 +2045,18 @@ textarea:focus-visible,
   overflow: hidden;
 }
 .tiles-layer[data-tile-skin="pulse-rings"] .tile-hold::before {
-  top: 7px;
+  top: 9px;
   bottom: auto;
-  width: 16px;
-  height: 16px;
+  width: 28px;
+  height: 28px;
   border-width: 2px;
   background: rgba(12,14,24,.88);
   box-shadow: 0 0 0 3px rgba(255,255,255,.045);
   transform: translateX(-50%);
 }
 .tiles-layer[data-tile-skin="pulse-rings"] .tile-hold .hold-track {
-  top: 25px;
-  bottom: 25px;
+  top: 42px;
+  bottom: 42px;
   width: 3px;
   border-radius: 999px;
   background: rgba(255,255,255,.18);
@@ -2069,9 +2069,9 @@ textarea:focus-visible,
 .tiles-layer[data-tile-skin="pulse-rings"] .tile-hold .hold-head {
   left: 50%;
   right: auto;
-  bottom: 7px;
-  width: 16px;
-  height: 16px;
+  bottom: 9px;
+  width: 28px;
+  height: 28px;
   border: 2px solid rgba(255,255,255,.86);
   border-radius: 50%;
   background: rgba(12,14,24,.9);

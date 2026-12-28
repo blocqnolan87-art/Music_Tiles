@@ -163,22 +163,17 @@ export function releaseHold(note, musicalTime, releaseTolerance = RELEASE_TOLERA
   note.holdPointerId = null;
   note.holdInputKey = null;
 
-  // Tolérance plus large si le joueur relâche tout près de la fin
-  if (absErr <= tol || error > 0 && error <= tol * 1.15) {
+  // Un maintien ne peut être validé qu'une fois sa durée entièrement écoulée.
+  // La tolérance ne s'applique qu'au relâchement légèrement tardif, jamais en avance.
+  if (error >= 0 && error <= tol * 1.15) {
     note.holdProgress = 1;
     note.holdState = HOLD_STATES.COMPLETED;
     const grade = absErr <= tol * 0.48 ? 'PERFECT' : 'SUPER';
     return { note, success: true, grade, error };
   }
 
-  // Relâché légèrement avant la fin : si > 82% accompli en mode souple/normal, on valide en GOOD
+  // Tout relâchement avant endTime échoue, même si la barre est presque terminée.
   const progress = computeHoldProgress(note, musicalTime);
-  if (error < 0 && progress >= 0.85 && tol >= 0.2) {
-    note.holdProgress = progress;
-    note.holdState = HOLD_STATES.COMPLETED;
-    return { note, success: true, grade: 'GOOD', error };
-  }
-
   note.holdProgress = progress;
   note.holdState = HOLD_STATES.FAILED;
   return {
