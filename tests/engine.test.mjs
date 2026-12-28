@@ -20,6 +20,7 @@ import {
   getDifficultyProfile,
 } from '../js/chart-generator.js';
 import { GameEngine } from '../js/game-engine.js';
+import { fitBeatGrid } from '../js/beat-grid.js';
 import { parseYouTubeVideoId } from '../js/youtube-controller.js';
 import {
   BUILTIN_TRACKS,
@@ -703,4 +704,26 @@ test('GameEngine.loadChart ignore les notes mal formées sans casser les notes v
   assert.equal(engine.chart[1].endTime, 4);
   assert.doesNotThrow(() => engine.loadChart(null, Number.NaN));
   assert.deepEqual(engine.chart, []);
+});
+
+
+test('fitBeatGrid calibre un tempo stable à partir de huit taps', () => {
+  const taps = Array.from({ length: 8 }, (_, i) => 2 + i * 0.5);
+  const grid = fitBeatGrid(taps);
+  assert.ok(grid);
+  assert.equal(grid.bpm, 120);
+  assert.equal(grid.start, 2);
+});
+
+test('fitBeatGrid tolère un tap isolé légèrement imprécis', () => {
+  const taps = [1, 1.5, 2.01, 2.5, 3, 3.5, 4, 4.5];
+  const grid = fitBeatGrid(taps);
+  assert.ok(grid);
+  assert.ok(Math.abs(grid.bpm - 120) <= 2);
+});
+
+test('fitBeatGrid refuse les séquences trop courtes ou irrégulières', () => {
+  assert.equal(fitBeatGrid([1, 1.5, 2]), null);
+  assert.equal(fitBeatGrid([1, 1.5, 3, 3.5, 5, 5.5, 7, 7.5]), null);
+  assert.equal(fitBeatGrid([1, 1, 1, 1, 1, 1, 1, 1]), null);
 });
