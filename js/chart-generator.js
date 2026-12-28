@@ -198,13 +198,17 @@ export function generateChart({
   toBeat = null,
 } = {}) {
   const safeBpm = Math.max(60, Math.min(220, Number(bpm) || 120));
+  const safeDurationSeconds = Number.isFinite(durationSeconds) && durationSeconds > 0
+    ? durationSeconds
+    : 180;
+  const safeStartTimeSeconds = Number.isFinite(startTimeSeconds) ? Math.max(0, startTimeSeconds) : 0;
   const beatSec = 60 / safeBpm;
   const profile = getDifficultyProfile(difficulty);
   const style = detectStyle(title);
   const seed = hashSeed(`${trackId}|${title}|${style}`);
   const rng = createRng(seed);
 
-  const totalBeats = Math.max(16, Math.floor(Math.max(10, durationSeconds) / beatSec));
+  const totalBeats = Math.max(1, Math.floor(safeDurationSeconds / beatSec));
   const beginBeat = fromBeat === null ? 0 : Math.max(0, Math.floor(fromBeat));
   const endBeat = toBeat === null ? totalBeats : Math.min(totalBeats, Math.ceil(toBeat));
 
@@ -249,11 +253,11 @@ export function generateChart({
   };
 
   const pushNote = (time, lane, duration, { isChord = false, accent = false, beat = 0 } = {}) => {
-    if (time < startTimeSeconds - 0.001) return false;
+    if (time < safeStartTimeSeconds - 0.001 || time >= safeDurationSeconds) return false;
     if (time < laneBusyUntil[lane] - 0.001) return false;
     const isHold = duration >= 0.22;
     const safeDuration = isHold ? duration : 0;
-    const endTime = time + safeDuration;
+    const endTime = Math.min(safeDurationSeconds, time + safeDuration);
     const type = isHold ? 'hold' : (accent ? 'special' : 'tap');
 
     notes.push({
@@ -344,7 +348,7 @@ export function generateChart({
         const beatChoices = difficulty === 'easy' ? [1.5, 2] : difficulty === 'hard' ? [1, 1.5, 2] : [1.5, 2];
         const lenBeats = beatChoices[Math.floor(rng() * beatChoices.length)];
         // Ne pas dépasser la durée totale du morceau ni créer un maintien absurde
-        holdDuration = Math.min(2.2, Math.max(0.45, lenBeats * beatSec));
+        holdDuration = Math.min(2.2, Math.max(0, safeDurationSeconds - beatTime), Math.max(0.45, lenBeats * beatSec));
       }
 
       const mainLane = pickNextLane(usedLanes, beatTime, !isDownbeat);
@@ -419,7 +423,7 @@ export function generateChart({
     difficulty: profile.id,
     style,
     seed,
-    durationSeconds,
+    durationSeconds: safeDurationSeconds,
     source: 'algorithmic',
   };
 }
