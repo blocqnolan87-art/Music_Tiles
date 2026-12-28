@@ -727,3 +727,10 @@ test('fitBeatGrid refuse les séquences trop courtes ou irrégulières', () => {
   assert.equal(fitBeatGrid([1, 1.5, 3, 3.5, 5, 5.5, 7, 7.5]), null);
   assert.equal(fitBeatGrid([1, 1, 1, 1, 1, 1, 1, 1]), null);
 });
+
+test('fitBeatGrid valide les bornes de tempo et les entrées mal formées', () => {
+  assert.equal(fitBeatGrid([0, 0.25, 0.5, 0.75, 1, 1.25, 1.5, 1.75]), null, 'tempo > 220 BPM refusé');
+  assert.equal(fitBeatGrid([0, 1, 2, 3, 4, 5, 6, 7]), null, 'tempo < 60 BPM refusé');
+  assert.equal(fitBeatGrid([0, 0.5, 1, 1.5, 2, 2.5, 3, Number.NaN]), null);
+  assert.equal(fitBeatGrid([0, 0.5, 1, 1.5, 2, 2.5, 3, 2.9]), null, 'taps non monotones refusés');
+});
