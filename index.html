@@ -231,7 +231,7 @@ let currentVibe='cosmic',vibeLabel='Ambiance cosmique',vibeHint='Palette néon p
 let songTempoBpm=112,tempoSource='estimation de style';
 let waitingForPlayback=false,audioCtx=null,lastScheduledBeat=-1,gameStartMediaTime=0,beatOffset=0,tapTimes=[],soundEnabled=false;
 let audioChart=[],audioChartGroups=[],audioChartCursor=0,audioChartReady=false,audioChartTravel=1.5,audioAnalysisToken=0,heldLanes=new Set(),gameRunToken=0;
-let audioLaneProfiles=[],audioFingerprint=0;
+let audioLaneProfiles=[],audioFingerprint=0,lastClockMedia=null,lastClockPerf=0;
 function getMediaTime(){try{if(localAudioMode)return Math.max(0,Number($('localAudio').currentTime)||0);return ytReady&&yt?Math.max(0,Number(yt.getCurrentTime())||0):0}catch(error){return 0}}
 $('audioFile').addEventListener('change',async()=>{
  const file=$('audioFile').files?.[0];if(!file)return;
@@ -446,7 +446,17 @@ $('best').textContent=BEST_SCORE.toLocaleString('fr-FR');
 $('apiKey').value=storageGet(KEY);
 const savedBpm=Number(storageGet(BPM_KEY));if(savedBpm>=60&&savedBpm<=220)$('bpm').value=String(savedBpm);
 const savedDifficulty=storageGet(DIFF_KEY);if(['easy','normal','hard'].includes(savedDifficulty))$('difficulty').value=savedDifficulty;
-$('bpm').addEventListener('change',()=>{const value=Math.max(60,Math.min(220,Math.round(Number($('bpm').value)||120)));$('bpm').value=String(value);storageSet(BPM_KEY,value)});
+function applyYouTubeTempo(value,source='réglage manuel'){
+ const bpm=Math.max(60,Math.min(220,Math.round(Number(value)||120)));
+ $('bpm').value=String(bpm);songTempoBpm=bpm;tempoSource=source;storageSet(BPM_KEY,bpm);
+ if(running&&!localAudioMode){
+  const now=getMediaTime(),beatSeconds=60/bpm,nearest=Math.round((now-beatOffset)/beatSeconds);
+  beatOffset=now-nearest*beatSeconds;lastScheduledBeat=nearest;clearTiles();
+  $('feedback').textContent='Tempo ajusté · synchronisation recalée';
+ }
+ $('tempoStatus').textContent='Tempo YouTube : '+bpm+' BPM · '+source+'.';
+}
+$('bpm').addEventListener('change',()=>applyYouTubeTempo($('bpm').value,'réglage manuel'));
 $('difficulty').addEventListener('change',()=>{storageSet(DIFF_KEY,$('difficulty').value);if(localAudioMode&&audioChartReady){buildAudioChart();$('audioStatus').textContent='Difficulté modifiée · '+audioChart.length+' notes dans la partition.';}});
 $('audioToggle').addEventListener('click',()=>{soundEnabled=!soundEnabled;$('audioToggle').textContent=soundEnabled?'♫ SONS DE JEU · ACTIVÉS':'♫ SONS DE JEU · COUPÉS';$('audioToggle').setAttribute('aria-pressed',String(soundEnabled));$('feedback').textContent=soundEnabled?'Sons de jeu activés':'Sons de jeu coupés'});
 function status(s){$('status').textContent=s}
@@ -485,7 +495,7 @@ $('applyDetectedBpm').addEventListener('click',()=>{
  $('tempoStatus').textContent='Tempo indicatif appliqué : '+bpm+' BPM. Tu peux encore le modifier.';
  $('applyDetectedBpm').hidden=true;
 });
-$('tapTempoBtn').addEventListener('click',()=>{const now=performance.now();if(tapTimes.length&&now-tapTimes[tapTimes.length-1]>2200)tapTimes=[];tapTimes.push(now);$('tempoStatus').textContent='Tap '+tapTimes.length+'/4 — continue à taper sur les temps.';if(tapTimes.length===4){const gaps=tapTimes.slice(1).map((t,i)=>t-tapTimes[i]).sort((a,b)=>a-b);const interval=gaps[1];const bpm=Math.max(60,Math.min(220,Math.round(60000/interval)));$('bpm').value=String(bpm);storageSet(BPM_KEY,bpm);$('tempoStatus').textContent='Tempo estimé : '+bpm+' BPM. Tu peux le corriger manuellement.';tapTimes=[];}});
+$('tapTempoBtn').addEventListener('click',()=>{const now=performance.now();if(tapTimes.length&&now-tapTimes[tapTimes.length-1]>2200)tapTimes=[];tapTimes.push(now);$('tempoStatus').textContent='Tap '+tapTimes.length+'/4 — continue à taper sur les temps.';if(tapTimes.length===4){const gaps=tapTimes.slice(1).map((t,i)=>t-tapTimes[i]).sort((a,b)=>a-b);const interval=(gaps[1]+gaps[2])/2;const bpm=Math.max(60,Math.min(220,Math.round(60000/interval)));applyYouTubeTempo(bpm,'estimé par 4 taps');tapTimes=[];}});
 function detectVibe(title){
  const s=(title||'').toLowerCase();
  const rules=[
@@ -612,7 +622,8 @@ function selectVideo(id,title,thumb){
 window.onYouTubeIframeAPIReady=()=>{
  yt=new YT.Player('player',{width:'100%',height:'100%',videoId:'',playerVars:{playsinline:1,rel:0,controls:1,fs:0,iv_load_policy:3,modestbranding:1},events:{
  onReady:()=>{ytReady=true;if(videoId){yt.cueVideoById(videoId);$('startBtn').disabled=false}status(videoId?'Morceau prêt. Appuie sur LANCER LA PARTIE.':'Lecteur prêt. Recherche un morceau YouTube.')},
- onStateChange:e=>{if(localAudioMode)return;if(e.data===YT.PlayerState.PLAYING){if(waitingForPlayback){beginSyncedGame(gameRunToken)}else if(running&&paused){paused=false;$('overlay').style.display='none';$('pauseBtn').textContent='Ⅱ PAUSE';$('gameState').textContent='EN JEU';lastFrame=performance.now();raf=requestAnimationFrame(loop)}}else if((e.data===YT.PlayerState.PAUSED||e.data===YT.PlayerState.BUFFERING)&&running&&!paused){paused=true;cancelAnimationFrame(raf);$('pauseBtn').textContent='▶ REPRENDRE';$('gameState').textContent='PAUSE';showOverlay('Ⅱ','Lecture en pause','La partie reprendra avec la musique.')}if(e.data===YT.PlayerState.ENDED&&(running||waitingForPlayback))endGame('Morceau terminé');},
+ onStateChange:e=>{if(localAudioMode)return;if(e.data===YT.PlayerState.PLAYING){if(waitingForPlayback){beginSyncedGame(gameRunToken)}else if(running&&paused){lastClockMedia=getMediaTime();lastClockPerf=performance.now();paused=false;$('overlay').style.display='none';$('pauseBtn').textContent='Ⅱ PAUSE';$('gameState').textContent='EN JEU';lastFrame=performance.now();raf=requestAnimationFrame(loop)}}else if((e.data===YT.PlayerState.PAUSED||e.data===YT.PlayerState.BUFFERING)&&running&&!paused){paused=true;cancelAnimationFrame(raf);$('pauseBtn').textContent='▶ REPRENDRE';$('gameState').textContent='PAUSE';showOverlay('Ⅱ','Lecture en pause','La partie reprendra avec la musique.')}if(e.data===YT.PlayerState.ENDED&&(running||waitingForPlayback))endGame('Morceau terminé');},
+ onPlaybackRateChange:e=>{if(ytReady&&yt&&Math.abs((e.data||1)-1)>.001){yt.setPlaybackRate(1);status('Vitesse YouTube verrouillée à 1× pour préserver la synchronisation.');}},
  onError:e=>{status('YouTube ne permet pas de lire cette vidéo ici. Choisis une autre vidéo.');if(running||waitingForPlayback)endGame('Vidéo indisponible');}
  }});
 };
@@ -667,7 +678,7 @@ function startGame(){
 }
 function beginSyncedGame(runToken=gameRunToken){
  if(runToken!==gameRunToken||!waitingForPlayback)return;
- waitingForPlayback=false;running=true;paused=false;gameStartMediaTime=getMediaTime();beatOffset=gameStartMediaTime;lastScheduledBeat=-1;
+ waitingForPlayback=false;running=true;paused=false;gameStartMediaTime=getMediaTime();beatOffset=gameStartMediaTime;lastScheduledBeat=-1;lastClockMedia=gameStartMediaTime;lastClockPerf=performance.now();
  lastFrame=performance.now();lastSpawn=lastFrame;raf=requestAnimationFrame(loop);$('gameState').textContent='EN JEU';$('feedback').textContent='Le rythme est lancé — joue !';
 }
 function pauseActiveHolds(){
@@ -735,8 +746,21 @@ function loop(now){
  lastFrame=now;
  const bpm=Math.max(60,Math.min(220,Number($('bpm').value)||120));spawnEvery=60000/bpm;travelMs=spawnEvery*3;
  // Le temps média YouTube pilote le spawn et la position : pause/buffering figent les tuiles.
- const mediaNow=getMediaTime();const beatIndex=Math.floor((mediaNow-beatOffset)*1000/spawnEvery);
- if(localAudioMode){detectAudioBeat();const section=getSongSection(mediaNow);if(section.index!==lastSongSection){lastSongSection=section.index;$('vibeHint').textContent='ANALYSE AUDIO RÉELLE · '+section.name;}}else if(beatIndex>lastScheduledBeat&&mediaNow>=beatOffset){while(lastScheduledBeat<beatIndex){lastScheduledBeat++;const scheduledTime=beatOffset+lastScheduledBeat*spawnEvery/1000;const section=getSongSection(scheduledTime);spawn(lastScheduledBeat,scheduledTime,null,youtubeHoldDuration(lastScheduledBeat,section));}const section=getSongSection(mediaNow);if(section.index!==lastSongSection){lastSongSection=section.index;$('vibeHint').textContent='Tempo '+songTempoBpm+' BPM · '+section.name+' · '+tempoSource;}playBackingBeat(beatIndex,mediaNow);}
+ const mediaNow=getMediaTime();
+ if(!localAudioMode){
+  const elapsed=Math.max(0,(now-lastClockPerf)/1000),mediaDelta=lastClockMedia===null?0:mediaNow-lastClockMedia;
+  if(lastClockMedia!==null&&Math.abs(mediaDelta-elapsed)>1.25){
+   clearTiles();const beatSeconds=spawnEvery/1000,nearest=Math.round(mediaNow/beatSeconds);
+   beatOffset=mediaNow-nearest*beatSeconds;lastScheduledBeat=nearest-1;
+   $('feedback').textContent='Lecture déplacée · synchronisation recalée';
+  }
+  lastClockMedia=mediaNow;lastClockPerf=now;
+ }
+ const beatIndex=Math.floor((mediaNow-beatOffset)*1000/spawnEvery);
+ if(localAudioMode){detectAudioBeat();const section=getSongSection(mediaNow);if(section.index!==lastSongSection){lastSongSection=section.index;$('vibeHint').textContent='ANALYSE AUDIO RÉELLE · '+section.name;}}else if(beatIndex>lastScheduledBeat&&mediaNow>=beatOffset){
+  if(beatIndex-lastScheduledBeat>2)lastScheduledBeat=beatIndex-1;
+  while(lastScheduledBeat<beatIndex){lastScheduledBeat++;const scheduledTime=beatOffset+lastScheduledBeat*spawnEvery/1000;const section=getSongSection(scheduledTime);spawn(lastScheduledBeat,scheduledTime,null,youtubeHoldDuration(lastScheduledBeat,section));}
+  const section=getSongSection(mediaNow);if(section.index!==lastSongSection){lastSongSection=section.index;$('vibeHint').textContent='Tempo '+songTempoBpm+' BPM · '+section.name+' · '+tempoSource;}playBackingBeat(beatIndex,mediaNow);}
  const h=$('stage').clientHeight,lineY=h-76;
  const remain=[];
  for(const t of tiles){
