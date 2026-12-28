@@ -357,6 +357,25 @@ test('ChartGenerator : zéro chevauchement par voie, progression réelle entre d
   assert.ok(getDifficultyProfile('hard').perfectWindowSec < getDifficultyProfile('easy').perfectWindowSec);
 });
 
+test('GameEngine tolère une métadonnée source absente lors du démarrage d’une note longue', () => {
+  const env = createVirtualEnv();
+  const engine = new GameEngine({ clock: env.clock });
+  engine.loadChart([{ id: 'hold', time: 1, duration: 0.8, lane: 2 }]);
+  env.setPlaying(true);
+  env.setMedia(1);
+  env.clock.start(1);
+  engine.start();
+  engine.step();
+
+  assert.doesNotThrow(() => {
+    assert.equal(engine.pressLane(2, null, null).type, 'hold-start');
+  });
+  const hold = engine.activeNotes.find((note) => note.id === 'hold');
+  assert.equal(hold.holdState, HOLD_STATES.ACTIVE);
+  assert.equal(hold.holdPointerId, null);
+  assert.equal(hold.holdInputKey, null);
+});
+
 test('GameEngine ignore les indices de voie non entiers sans modifier les entrées actives', () => {
   const env = createVirtualEnv();
   const engine = new GameEngine({ clock: env.clock });
