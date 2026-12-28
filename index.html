@@ -782,7 +782,7 @@ function loop(now){
   if(t.holding){
    const holdElapsed=Math.max(0,mediaNow-t.holdStartMediaTime);
    t.y=t.holdStartY+(lineY/Math.max(.001,t.travelSeconds))*holdElapsed;t.el.style.top=t.y+'px';
-   const left=t.holdEndMediaTime-mediaNow,ratio=   const left=t.holdEndMediaTime-mediaNow,ratio=Math.max(0,left)/Math.max(.001,t.holdDuration);
+   const left=t.holdEndMediaTime-mediaNow,ratio=Math.max(0,left)/Math.max(.001,t.holdDuration);
    t.el.style.setProperty('--hold-progress',(ratio*100)+'%');
    if(left<-.14){t.el.remove();heldLanes.delete(t.lane);if(loseLife('Tu as dépassé la fin du maintien')){tiles=remain;endGame('Plus de vies');return}continue}
    remain.push(t);continue;
