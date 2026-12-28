@@ -233,6 +233,17 @@
 
         <div class="sheet-body">
           <div class="setting-group">
+            <span class="setting-label">Recherche YouTube</span>
+            <label class="setting-label" for="youtubeApiKey">Clé API YouTube Data v3</label>
+            <input id="youtubeApiKey" class="number-input" type="password" autocomplete="off" placeholder="Colle ta clé API Google">
+            <div class="latency-row">
+              <button class="btn-secondary btn-compact" id="saveYoutubeApiKey" type="button">Enregistrer</button>
+              <button class="btn-secondary btn-compact" id="clearYoutubeApiKey" type="button">Effacer</button>
+            </div>
+            <p class="setting-note">Clé conservée uniquement dans ce navigateur. Restreins-la à YouTube Data API v3 et au référent https://blocqnolan87-art.github.io/* dans Google Cloud.</p>
+          </div>
+
+          <div class="setting-group">
             <span class="setting-label">Difficulté</span>
             <div class="segmented" id="difficultyControl" role="group" aria-label="Difficulté">
               <button type="button" data-value="easy">Détente</button>
