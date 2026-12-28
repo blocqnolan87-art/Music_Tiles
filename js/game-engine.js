@@ -340,7 +340,7 @@ export class GameEngine {
    */
   pressLane(lane, pointerY = null, source = {}) {
     if (this.state !== 'playing') return { type: 'ignored' };
-    if (lane < 0 || lane >= LANE_COUNT) return { type: 'ignored' };
+    if (!Number.isInteger(lane) || lane < 0 || lane >= LANE_COUNT) return { type: 'ignored' };
 
     this.heldLanes.add(lane);
     const musicalTime = this.clock.getMusicalTime();
@@ -415,6 +415,7 @@ export class GameEngine {
    * @param {number} lane
    */
   releaseLane(lane) {
+    if (!Number.isInteger(lane) || lane < 0 || lane >= LANE_COUNT) return { type: 'ignored' };
     this.heldLanes.delete(lane);
     if (this.state !== 'playing') return { type: 'ignored' };
 

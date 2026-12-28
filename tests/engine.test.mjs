@@ -357,6 +357,23 @@ test('ChartGenerator : zéro chevauchement par voie, progression réelle entre d
   assert.ok(getDifficultyProfile('hard').perfectWindowSec < getDifficultyProfile('easy').perfectWindowSec);
 });
 
+test('GameEngine ignore les indices de voie non entiers sans modifier les entrées actives', () => {
+  const env = createVirtualEnv();
+  const engine = new GameEngine({ clock: env.clock });
+  engine.loadChart([{ id: 'tap', time: 1, duration: 0, lane: 1 }]);
+  env.setPlaying(true);
+  env.clock.start(0);
+  engine.start();
+
+  for (const lane of [NaN, Infinity, -0.5, 1.5, '1', null]) {
+    assert.equal(engine.pressLane(lane).type, 'ignored');
+    assert.equal(engine.releaseLane(lane).type, 'ignored');
+  }
+  assert.equal(engine.heldLanes.size, 0);
+  assert.equal(engine.lives, 3);
+  assert.equal(engine.score, 0);
+});
+
 test('GameEngine : collisions, appuis dans voie vide ignorés, 3 vies = fin de partie', () => {
   const env = createVirtualEnv({ steppedIntervalMs: 16 });
   const engine = new GameEngine({ clock: env.clock, stageHeight: 700, difficulty: 'normal' });
