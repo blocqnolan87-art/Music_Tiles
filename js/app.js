@@ -100,6 +100,7 @@ const els = {
   difficultyControl: $('difficultyControl'),
   speedControl: $('speedControl'),
   holdTolControl: $('holdTolControl'),
+  tileSkinControl: $('tileSkinControl'),
   bpmInput: $('bpmInput'),
   bpmSourceText: $('bpmSourceText'),
   tapTempoBtn: $('tapTempoBtn'),
@@ -295,6 +296,8 @@ function syncSettingsUI() {
   setSegmentedActive(els.difficultyControl, settings.difficulty);
   setSegmentedActive(els.speedControl, settings.scrollSpeed);
   setSegmentedActive(els.holdTolControl, settings.releaseTolerance);
+  setSegmentedActive(els.tileSkinControl, settings.tileSkin);
+  els.tilesLayer.dataset.tileSkin = settings.tileSkin;
   els.bpmInput.value = String(Math.round(activeBpm));
   els.bpmSourceText.textContent = activeBpmSource;
   els.phaseSlider.value = String(settings.phaseMs);
@@ -1203,6 +1206,15 @@ els.speedControl.querySelectorAll('button').forEach((btn) => {
     saveSettings({ scrollSpeed: settings.scrollSpeed });
     engine.setScrollSpeed(settings.scrollSpeed);
     setSegmentedActive(els.speedControl, settings.scrollSpeed);
+  });
+});
+
+els.tileSkinControl.querySelectorAll('button').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    settings.tileSkin = btn.dataset.value;
+    saveSettings({ tileSkin: settings.tileSkin });
+    els.tilesLayer.dataset.tileSkin = settings.tileSkin;
+    setSegmentedActive(els.tileSkinControl, settings.tileSkin);
   });
 });
 
