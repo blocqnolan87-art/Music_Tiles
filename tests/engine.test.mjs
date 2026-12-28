@@ -755,3 +755,21 @@ test('application imports exist and are included in the offline shell', async ()
     }
   }
 });
+
+
+test('Pulse Rings est proposé, persistant et appliqué sans modifier les notes longues', async () => {
+  const html = await readFile(new URL('../index.html', import.meta.url), 'utf8');
+  const app = await readFile(new URL('../js/app.js', import.meta.url), 'utf8');
+  const storage = await readFile(new URL('../js/storage.js', import.meta.url), 'utf8');
+  const css = await readFile(new URL('../styles.css', import.meta.url), 'utf8');
+
+  assert.match(html, /id="tileSkinControl"/);
+  assert.match(html, /data-value="pulse-rings"/);
+  assert.match(storage, /tileSkin: 'pulse-rings'/);
+  assert.match(storage, /\['classic', 'pulse-rings'\]/);
+  assert.match(app, /els\.tilesLayer\.dataset\.tileSkin = settings\.tileSkin/);
+  assert.match(app, /el\.className = 'tile tile-hold'/);
+  assert.match(app, /track\.className = 'hold-track'/);
+  assert.match(css, /\.tiles-layer\[data-tile-skin="pulse-rings"\] \.tile-hold \.hold-track/);
+  assert.match(css, /prefers-reduced-motion: reduce/);
+});
