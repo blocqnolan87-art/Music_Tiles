@@ -812,6 +812,7 @@ function stopLoop() {
 
 function createTileElement(note) {
   const el = document.createElement('div');
+  el.dataset.lane = String(note.lane);
   el.style.left = `${note.lane * 25}%`;
 
   if (note.isHold) {
