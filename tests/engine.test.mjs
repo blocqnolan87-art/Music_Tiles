@@ -86,6 +86,22 @@ test('MusicClock interpole fluidement entre les paliers YouTube (60 FPS)', () =>
   assert.ok(Math.abs(samples.at(-1) - expected) < 0.01, `dérive trop grande : ${samples.at(-1)} vs ${expected}`);
 });
 
+test('MusicClock ne recule pas si le callback pause YouTube fournit un temps média périmé', () => {
+  const env = createVirtualEnv({ steppedIntervalMs: 1000 });
+  env.setPlaying(true);
+  env.clock.start(0);
+  env.advance(850);
+  const beforePause = env.clock.getRawTime();
+  assert.ok(beforePause > 0.8);
+
+  // YouTube peut encore exposer le dernier palier (0.0s) au callback pause.
+  env.clock.pause(0);
+  assert.ok(env.clock.getRawTime() >= beforePause - 0.0001);
+  const frozen = env.clock.getRawTime();
+  env.advance(2500);
+  assert.equal(env.clock.getRawTime(), frozen);
+});
+
 test('MusicClock fige le temps en pause et en buffering, puis reprend sans saut', () => {
   const env = createVirtualEnv({ steppedIntervalMs: 100 });
   env.setPlaying(true);
