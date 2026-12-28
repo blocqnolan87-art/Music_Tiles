@@ -341,22 +341,22 @@ $('audioFile').addEventListener('change',async()=>{
     end=rows[j].time;
    }
    const measured=end-event.time;
-   event.duration=measured>=.38?Math.min(1.45,Math.max(.38,measured)):0;
+   event.duration=measured>=.30?Math.min(1.65,Math.max(.58,measured)):0;
   }
   buildAudioChart();
   const detectedBpm=estimateChartTempo(audioChartGroups);
   const applyTempo=$('applyDetectedBpm');
   if(detectedBpm){
-   applyTempo.hidden=false;applyTempo.textContent='APPLIQUER LE TEMPO INDICATIF · '+detectedBpm+' BPM';
-   applyTempo.dataset.bpm=String(detectedBpm);
-   $('tempoStatus').textContent='Tempo indicatif détecté dans le fichier : '+detectedBpm+' BPM. Vérifie à l’oreille avant de l’appliquer.';
-  }else{applyTempo.hidden=true;delete applyTempo.dataset.bpm;}
+   songTempoBpm=detectedBpm;$('bpm').value=String(detectedBpm);storageSet(BPM_KEY,detectedBpm);tempoSource='détecté dans le fichier audio';
+   applyTempo.hidden=true;applyTempo.dataset.bpm=String(detectedBpm);
+   $('tempoStatus').textContent='Tempo détecté et appliqué automatiquement : '+detectedBpm+' BPM. Tu peux le corriger si nécessaire.';
+  }else{applyTempo.hidden=true;delete applyTempo.dataset.bpm;$('tempoStatus').textContent='Tempo non déterminé avec assez de confiance : règle-le manuellement ou utilise les 4 taps.';}
   audioChartCursor=0;audioChartReady=true;
   const bpm=Math.max(60,Math.min(220,Number($('bpm').value)||120));audioChartTravel=(60000/bpm*3)/1000;
   const minutes=Math.floor(decoded.duration/60),seconds=Math.round(decoded.duration%60).toString().padStart(2,'0');
   const holdCount=audioChart.filter(event=>event.duration>.20).length,chordCount=audioChart.filter(event=>event.accent).length;
   const roleCounts={bass:audioChart.filter(event=>event.role==='bass').length,impact:audioChart.filter(event=>event.role==='impact').length,melody:audioChart.filter(event=>event.role==='melody').length,texture:audioChart.filter(event=>event.role==='texture').length};
-  $('audioStatus').textContent='Partition analysée · '+audioChart.length+' notes · '+holdCount+' longues · '+chordCount+' accords · '+roleCounts.bass+' graves · '+roleCounts.impact+' impacts · '+roleCounts.melody+' mélodies · '+roleCounts.texture+' textures · '+minutes+':'+seconds+' · signature '+audioFingerprint.toString(16).slice(0,5)+'.';
+  $('audioStatus').textContent='Partition analysée · '+audioChart.length+' notes · '+holdCount+' longues à maintenir · '+chordCount+' accords · '+roleCounts.bass+' graves · '+roleCounts.impact+' impacts · '+roleCounts.melody+' mélodies · '+roleCounts.texture+' textures · '+minutes+':'+seconds+' · signature '+audioFingerprint.toString(16).slice(0,5)+'.';
   $('startBtn').disabled=false;$('restartBtn').disabled=false;
   status('Morceau analysé : '+audioChart.length+' notes synchronisées sont prêtes.');
  }catch(error){
@@ -690,11 +690,12 @@ function endGame(reason){
 }
 function youtubeHoldDuration(beatNumber,section){
  if(localAudioMode||!songArrangement)return 0;
- const seed=songArrangement.seed||0,phase=(beatNumber+(seed%11))%16;
- if(phase!==10&&!(section.index===2&&phase===5))return 0;
+ const seed=songArrangement.seed||0,phase=(beatNumber+(seed%7))%8;
+ // Des maintiens réguliers, plus fréquents pendant les drops, pour que ce type de note fasse partie du gameplay normal.
+ if(phase!==5&&!(section.index===2&&phase%4===1))return 0;
  const beatSeconds=60/Math.max(60,Math.min(220,songTempoBpm));
- const beats=currentVibe==='chill'?2.1:currentVibe==='rap'?1.65:currentVibe==='rock'?1.35:1.75;
- return Math.max(.72,Math.min(1.65,beatSeconds*beats));
+ const beats=currentVibe==='chill'?2.8:currentVibe==='rap'?2.2:currentVibe==='rock'?2.0:2.5;
+ return Math.max(1.05,Math.min(2.0,beatSeconds*beats));
 }
 function spawn(beatNumber=beat,spawnTime=getMediaTime(),forcedLane=null,holdDuration=0,accent=false,noteRole=''){
  const mode=$('difficulty').value;
@@ -722,7 +723,7 @@ function spawn(beatNumber=beat,spawnTime=getMediaTime(),forcedLane=null,holdDura
   el.style.left='calc('+((column*25)+2)+'% )';el.style.height=height+'px';
   if(duration>.20)el.innerHTML='<span class="hold-label">MAINTIENS</span>';
   $('tiles').append(el);
-  tiles.push({el,lane:column,y:-height,height,targetY:lineY-height,travelSeconds,created:performance.now(),spawnMediaTime:spawnTime,holdDuration:duration,holding:false,holdEndMediaTime:0});
+  tiles.push({el,lane:column,y:-height,height,targetY:lineY-height,travelSeconds,created:performance.now(),spawnMediaTime:spawnTime,holdDuration:duration,holdEndTargetMediaTime:spawnTime+travelSeconds+duration,holding:false,holdEndMediaTime:0});
  };
  addTile(lane,false,holdDuration,accent,noteRole);
  const doubleBeat=(currentVibe==='electro'||currentVibe==='rock')?3:4;
@@ -744,9 +745,9 @@ function loop(now){
   if(t.pausedHold){t.y=lineY-t.height;t.el.style.top=t.y+'px';remain.push(t);continue;}
   if(t.holding){
    t.y=lineY-t.height;t.el.style.top=t.y+'px';
-   const left=Math.max(0,t.holdEndMediaTime-mediaNow),ratio=left/Math.max(.001,t.holdDuration);
+   const left=t.holdEndMediaTime-mediaNow,ratio=Math.max(0,left)/Math.max(.001,t.holdDuration);
    t.el.style.setProperty('--hold-progress',(ratio*100)+'%');
-   if(left<=0){t.el.remove();heldLanes.delete(t.lane);hits++;combo++;score+=220;refreshStats();$('feedback').textContent='HOLD PARFAIT · '+combo+' COMBO 🔥';continue}
+   if(left<-.14){t.el.remove();heldLanes.delete(t.lane);if(loseLife('Tu as dépassé la fin du maintien')){tiles=remain;endGame('Plus de vies');return}continue}
    remain.push(t);continue;
   }
   t.y=-t.height+lineY*progress;t.el.style.top=t.y+'px';
@@ -790,11 +791,11 @@ function hit(lane,pointerY=null){
  // Grande fenêtre de timing ; un toucher direct sur la tuile reste prioritaire.
  if(delta>windowSize&&!touched){if(loseLife('Timing trop tôt ou trop tard'))endGame('Plus de vies');return}
  if(t.pausedHold){t.pausedHold=false;t.holding=true;t.holdEndMediaTime=getMediaTime()+Math.max(.08,t.holdRemaining||t.holdDuration);t.el.classList.add('holding');heldLanes.add(lane);$('feedback').textContent='MAINTIENS…';return}
- if(t.holdDuration>.20){if(t.holding)return;t.holding=true;t.holdEndMediaTime=getMediaTime()+t.holdDuration;t.el.classList.add('holding');t.el.style.setProperty('--hold-progress','100%');heldLanes.add(lane);$('feedback').textContent='MAINTIENS…';return}
+ if(t.holdDuration>.20){if(t.holding)return;t.holding=true;t.holdEndMediaTime=t.holdEndTargetMediaTime;t.holdDuration=Math.max(.1,t.holdEndMediaTime-getMediaTime());t.el.classList.add('holding');t.el.style.setProperty('--hold-progress','100%');heldLanes.add(lane);$('feedback').textContent='MAINTIENS JUSQU’AU BOUT…';return}
  const quality=delta<(mode==='hard'?18:25)?'PERFECT':delta<(mode==='hard'?34:48)?'SUPER':'GOOD';t.el.classList.add(quality.toLowerCase());t.el.remove();tiles=tiles.filter(x=>x!==t);hits++;combo++;score+=quality==='PERFECT'?150:quality==='SUPER'?110:80;if(!localAudioMode)playTileTone(lane,quality);refreshStats();$('feedback').textContent=quality+' · '+combo+' COMBO'+(combo%10===0?' 🔥':'');
  const best=Number(storageGet(BEST)||storageGet('musicTilesBestV1')||0);if(score>best){storageSet(BEST,score);$('best').textContent=score.toLocaleString('fr-FR')}
 }
-function releaseLane(lane){const t=tiles.find(x=>x.lane===lane&&x.holding);if(!t)return;if(paused)return;if(t.holdEndMediaTime-getMediaTime()>.075){t.holding=false;t.el.classList.remove('holding');t.el.remove();tiles=tiles.filter(x=>x!==t);heldLanes.delete(lane);if(loseLife('Tu as relâché trop tôt'))endGame('Plus de vies');}}
+function releaseLane(lane){const t=tiles.find(x=>x.lane===lane&&x.holding);if(!t)return;if(paused)return;const error=getMediaTime()-t.holdEndMediaTime;t.holding=false;heldLanes.delete(lane);t.el.classList.remove('holding');t.el.remove();tiles=tiles.filter(x=>x!==t);if(Math.abs(error)<=.14){hits++;combo++;score+=260;refreshStats();$('feedback').textContent='HOLD PARFAIT · '+combo+' COMBO 🔥';const best=Number(storageGet(BEST)||storageGet('musicTilesBestV1')||0);if(score>best){storageSet(BEST,score);$('best').textContent=score.toLocaleString('fr-FR')}}else if(loseLife(error<0?'Tu as relâché trop tôt':'Tu as relâché trop tard'))endGame('Plus de vies');}
 document.querySelectorAll('#hitgrid button').forEach(b=>{b.addEventListener('pointerdown',e=>{e.preventDefault();try{b.setPointerCapture(e.pointerId)}catch(_){}const rect=$('stage').getBoundingClientRect();hit(Number(b.dataset.lane),e.clientY-rect.top)});b.addEventListener('pointerup',()=>releaseLane(Number(b.dataset.lane)));b.addEventListener('pointercancel',()=>releaseLane(Number(b.dataset.lane)));});
 const lanes={d:0,f:1,j:2,k:3};document.addEventListener('keydown',e=>{if(e.repeat)return;const lane=lanes[e.key.toLowerCase()];if(lane!==undefined&&!/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName)){e.preventDefault();heldLanes.add(lane);hit(lane)}if(e.code==='Space'&&!/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName)){e.preventDefault();pauseGame()}});
 document.addEventListener('keyup',e=>{const lane=lanes[e.key.toLowerCase()];if(lane!==undefined){releaseLane(lane);heldLanes.delete(lane)}});
