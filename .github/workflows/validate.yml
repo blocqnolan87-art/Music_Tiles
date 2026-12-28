@@ -72,6 +72,12 @@ jobs:
             "tempoUserOverride",
             "if(!tempoUserOverride)",
             "lastClockMedia",
+            "holdStartMediaTime",
+            "holdStartY",
+            "holdElapsed",
+            "holdY??",
+            "Math.min(360,(lineY/travelSeconds)*duration",
+            "Clean arcade visual direction",
             "Lecture déplacée · synchronisation recalée",
             "Vitesse YouTube verrouillée à 1×",
             "beatIndex-lastScheduledBeat>2"
