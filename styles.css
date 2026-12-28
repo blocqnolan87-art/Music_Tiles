@@ -1684,3 +1684,54 @@ button:disabled { cursor: not-allowed; }
 @media (prefers-reduced-motion: reduce) {
   .track-item, .btn-play, .btn-primary { transition: none !important; }
 }
+
+
+/* Accessibilité transversale — contrôles et modes système */
+button:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible,
+.touch-lane:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 3px;
+}
+
+.touch-lane:focus-visible {
+  outline-offset: -5px;
+  background: rgba(200, 255, 88, .09);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    transition-delay: 0ms !important;
+  }
+
+  .track-item:hover,
+  .btn-play:hover:not(:disabled),
+  .btn-primary:hover {
+    transform: none;
+  }
+}
+
+@media (forced-colors: active) {
+  button:focus-visible,
+  input:focus-visible,
+  select:focus-visible,
+  textarea:focus-visible,
+  .touch-lane:focus-visible {
+    outline: 2px solid Highlight;
+    outline-offset: 2px;
+  }
+
+  .tile,
+  .hit-line,
+  .judgement {
+    forced-color-adjust: none;
+  }
+}
