@@ -21,6 +21,7 @@ import {
   saveSettings,
 } from './storage.js';
 import { YouTubeController, parseYouTubeVideoId } from './youtube-controller.js';
+import { fitBeatGrid } from './beat-grid.js';
 import {
   BUILTIN_TRACKS,
   SoundEngine,
@@ -1257,6 +1258,58 @@ els.tapTempoBtn.addEventListener('click', () => {
     tapMediaTimes = [];
   }
 });
+
+// Recalage manuel du tempo YouTube pendant la partie (8 temps tapés).
+const beatSyncBtn = $('beatSyncBtn');
+let beatTaps = [];
+let beatRaf = 0;
+function stopBeatSync() {
+  if (beatRaf) cancelAnimationFrame(beatRaf);
+  beatRaf = 0;
+  beatTaps = [];
+  if (beatSyncBtn) beatSyncBtn.textContent = 'Caler les tuiles sur le rythme';
+}
+if (beatSyncBtn) {
+  beatSyncBtn.addEventListener('click', () => {
+    if (selectedTrack?.source !== 'youtube' || waitingForPlayback) return;
+    if (gameMode === 'playing') {
+      gameMode = 'calibrating';
+      stopLoop();
+      clearTileNodes();
+      const follow = () => {
+        if (gameMode !== 'calibrating') return;
+        clock.tick();
+        beatRaf = requestAnimationFrame(follow);
+      };
+      follow();
+      beatSyncBtn.textContent = 'Appuie ici sur chaque temps (8 fois)';
+      return;
+    }
+    if (gameMode !== 'calibrating') return;
+    const t = clock.getRawTime();
+    if (beatTaps.length && t - beatTaps[beatTaps.length - 1] > 2) beatTaps = [];
+    beatTaps.push(t);
+    beatSyncBtn.textContent = `Appuie en rythme : ${beatTaps.length}/8`;
+    if (beatTaps.length < 8) return;
+    const grid = fitBeatGrid(beatTaps);
+    if (!grid) {
+      beatTaps = [];
+      beatSyncBtn.textContent = 'Rythme irrégulier, recommence (8 fois)';
+      return;
+    }
+    activeBpm = grid.bpm;
+    activeBpmSource = 'calé sur la vidéo';
+    const beat = 60 / grid.bpm;
+    detectedBeatPhaseSec = (((grid.start - settings.phaseMs / 1000) % beat) + beat) % beat;
+    els.bpmInput.value = String(grid.bpm);
+    saveTrackCalibration(selectedTrack.id, {
+      bpm: grid.bpm, phaseMs: settings.phaseMs,
+      source: activeBpmSource, beatPhaseSec: detectedBeatPhaseSec,
+    });
+    stopBeatSync();
+    startGame();
+  });
+}
 
 els.phaseSlider.addEventListener('input', () => {
   applyPhaseMs(Number(els.phaseSlider.value) || 0);
