@@ -620,3 +620,23 @@ test('buildChartFromAudioGroups respecte la fin du fichier et tronque les notes 
     assert.ok(note.endTime <= chart.durationSeconds);
   }
 });
+
+test('MusicClock ne recule pas si le callback PAUSED YouTube fournit un palier périmé', () => {
+  const env = createVirtualEnv({ steppedIntervalMs: 5000 });
+  env.setPlaying(true);
+  env.clock.start(0);
+
+  // Le temps média YouTube reste à 0 alors que l'horloge interpolée avance.
+  env.advance(720);
+  const beforePause = env.clock.getRawTime();
+  assert.ok(beforePause > 0.70 && beforePause < 0.73);
+
+  env.setPlaying(false);
+  env.clock.pause(0); // mesure PAUSED périmée
+  const pausedAt = env.clock.getRawTime();
+  assert.ok(pausedAt >= beforePause, `la pause ne doit pas reculer : ${beforePause} -> ${pausedAt}`);
+
+  env.advance(5000);
+  assert.equal(env.clock.getRawTime(), pausedAt);
+  assert.equal(env.clock.state, 'paused');
+});
