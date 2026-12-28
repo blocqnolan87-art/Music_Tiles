@@ -541,3 +541,33 @@ test('SoundEngine ne gèle pas le temps si AudioContext est suspendue puis se re
   fakeCtx.currentTime = 0.52;
   assert.ok(Math.abs(sound.getBuiltinTime() - 2.0) < 0.02);
 });
+
+test('MusicClock continue d’interpoler au-delà de 600 ms entre deux mesures YouTube', () => {
+  const env = createVirtualEnv({ steppedIntervalMs: 5000 });
+  env.setPlaying(true);
+  env.clock.start(0);
+
+  env.advance(900);
+  const interpolated = env.clock.tick().musicalTime;
+  assert.ok(Math.abs(interpolated - 0.9) < 0.01, `l’horloge ne doit pas geler à 600 ms : ${interpolated}`);
+
+  // Quand YouTube publie enfin une nouvelle mesure cohérente, pas de retour arrière.
+  env.setMedia(0.95);
+  const caughtUp = env.clock.tick().musicalTime;
+  assert.ok(caughtUp >= interpolated, `l’horloge ne doit pas reculer : ${interpolated} -> ${caughtUp}`);
+  assert.ok(Math.abs(caughtUp - 0.95) < 0.02);
+});
+
+test('MusicClock continue de figer explicitement le temps pendant un vrai buffering', () => {
+  const env = createVirtualEnv({ steppedIntervalMs: 5000 });
+  env.setPlaying(true);
+  env.clock.start(0);
+  env.advance(850);
+  env.clock.tick();
+  env.clock.buffer();
+  const frozen = env.clock.getMusicalTime();
+
+  env.advance(2000);
+  assert.ok(Math.abs(env.clock.getMusicalTime() - frozen) < 0.001);
+  assert.ok(Math.abs(env.clock.tick().musicalTime - frozen) < 0.001);
+});
