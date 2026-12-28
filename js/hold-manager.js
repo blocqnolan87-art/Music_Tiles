@@ -163,22 +163,21 @@ export function releaseHold(note, musicalTime, releaseTolerance = RELEASE_TOLERA
   note.holdPointerId = null;
   note.holdInputKey = null;
 
-  // Tolérance plus large si le joueur relâche tout près de la fin
-  if (absErr <= tol || error > 0 && error <= tol * 1.15) {
-    note.holdProgress = 1;
-    note.holdState = HOLD_STATES.COMPLETED;
-    const grade = absErr <= tol * 0.48 ? 'PERFECT' : 'SUPER';
-    return { note, success: true, grade, error };
-  }
-
-  // Tout relâchement avant la fin valide la note avec un crédit proportionnel
-  // à la durée tenue. Le joueur ne perd donc ni vie ni combo pour un maintien écourté.
-  const progress = computeHoldProgress(note, musicalTime);
+  // Un relâchement anticipé reste une réussite partielle, même dans la
+  // fenêtre de tolérance : le score suit exactement la durée réellement tenue.
   if (error < 0) {
+    const progress = computeHoldProgress(note, musicalTime);
     note.holdProgress = progress;
     note.holdState = HOLD_STATES.COMPLETED;
-    const grade = progress >= 0.85 ? 'GOOD' : progress >= 0.5 ? 'GOOD' : 'GOOD';
-    return { note, success: true, grade, error, progress, partial: true };
+    return { note, success: true, grade: 'GOOD', error, progress, partial: true };
+  }
+
+  // Après la fin, la tolérance absorbe uniquement le léger retard tactile.
+  if (error <= tol * 1.15) {
+    note.holdProgress = 1;
+    note.holdState = HOLD_STATES.COMPLETED;
+    const grade = error <= tol * 0.48 ? 'PERFECT' : 'SUPER';
+    return { note, success: true, grade, error, progress: 1 };
   }
 
   note.holdProgress = 1;
