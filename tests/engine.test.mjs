@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 
 import { MusicClock } from '../js/music-clock.js';
 import {
@@ -20,6 +21,7 @@ import {
   getDifficultyProfile,
 } from '../js/chart-generator.js';
 import { GameEngine } from '../js/game-engine.js';
+import { fitBeatGrid } from '../js/beat-grid.js';
 import { parseYouTubeVideoId } from '../js/youtube-controller.js';
 import {
   BUILTIN_TRACKS,
@@ -703,4 +705,53 @@ test('GameEngine.loadChart ignore les notes mal formées sans casser les notes v
   assert.equal(engine.chart[1].endTime, 4);
   assert.doesNotThrow(() => engine.loadChart(null, Number.NaN));
   assert.deepEqual(engine.chart, []);
+});
+
+
+test('fitBeatGrid calibre un tempo stable à partir de huit taps', () => {
+  const taps = Array.from({ length: 8 }, (_, i) => 2 + i * 0.5);
+  const grid = fitBeatGrid(taps);
+  assert.ok(grid);
+  assert.equal(grid.bpm, 120);
+  assert.equal(grid.start, 2);
+});
+
+test('fitBeatGrid tolère un tap isolé légèrement imprécis', () => {
+  const taps = [1, 1.5, 2.01, 2.5, 3, 3.5, 4, 4.5];
+  const grid = fitBeatGrid(taps);
+  assert.ok(grid);
+  assert.ok(Math.abs(grid.bpm - 120) <= 2);
+});
+
+test('fitBeatGrid refuse les séquences trop courtes ou irrégulières', () => {
+  assert.equal(fitBeatGrid([1, 1.5, 2]), null);
+  assert.equal(fitBeatGrid([1, 1.5, 3, 3.5, 5, 5.5, 7, 7.5]), null);
+  assert.equal(fitBeatGrid([1, 1, 1, 1, 1, 1, 1, 1]), null);
+});
+
+test('fitBeatGrid valide les bornes de tempo et les entrées mal formées', () => {
+  assert.equal(fitBeatGrid([0, 0.25, 0.5, 0.75, 1, 1.25, 1.5, 1.75]), null, 'tempo > 220 BPM refusé');
+  assert.equal(fitBeatGrid([0, 1.1, 2.2, 3.3, 4.4, 5.5, 6.6, 7.7]), null, 'tempo < 60 BPM refusé');
+  assert.equal(fitBeatGrid([0, 0.5, 1, 1.5, 2, 2.5, 3, Number.NaN]), null);
+  assert.equal(fitBeatGrid([0, 0.5, 1, 1.5, 2, 2.5, 3, 2.9]), null, 'taps non monotones refusés');
+});
+
+
+test('application imports exist and are included in the offline shell', async () => {
+  const appSource = await readFile(new URL('../js/app.js', import.meta.url), 'utf8');
+  const serviceWorker = await readFile(new URL('../sw.js', import.meta.url), 'utf8');
+  const imports = [...appSource.matchAll(/from\s+['"](\.\/[^'"]+)['"]/g)].map((match) => match[1]);
+
+  assert.ok(imports.length > 0, 'the app should expose its local module imports');
+  for (const specifier of imports) {
+    const moduleUrl = new URL(specifier, new URL('../js/app.js', import.meta.url));
+    await assert.doesNotReject(
+      readFile(moduleUrl),
+      `missing application module: ${specifier}`,
+    );
+    if (specifier.endsWith('.js')) {
+      const cachePath = `./js/${specifier.slice(2)}`;
+      assert.ok(serviceWorker.includes(`'${cachePath}'`), `offline shell missing ${cachePath}`);
+    }
+  }
 });

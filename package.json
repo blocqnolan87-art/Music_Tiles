@@ -8,8 +8,8 @@
     "dev": "node server.js",
     "start": "node server.js",
     "test": "node --test tests/engine.test.mjs",
-    "build": "node --check server.js && node --check js/app.js && node --check js/music-clock.js && node --check js/hold-manager.js && node --check js/chart-generator.js && node --check js/game-engine.js && node --check js/storage.js && node --check js/youtube-controller.js && node --check js/audio-analyzer.js",
-    "lint": "node --check server.js && node --check js/app.js && node --check js/music-clock.js && node --check js/hold-manager.js && node --check js/chart-generator.js && node --check js/game-engine.js && node --check js/storage.js && node --check js/youtube-controller.js && node --check js/audio-analyzer.js"
+    "build": "node --check server.js && node --check js/app.js && node --check js/music-clock.js && node --check js/beat-grid.js && node --check js/hold-manager.js && node --check js/chart-generator.js && node --check js/game-engine.js && node --check js/storage.js && node --check js/youtube-controller.js && node --check js/audio-analyzer.js",
+    "lint": "node --check server.js && node --check js/app.js && node --check js/music-clock.js && node --check js/beat-grid.js && node --check js/hold-manager.js && node --check js/chart-generator.js && node --check js/game-engine.js && node --check js/storage.js && node --check js/youtube-controller.js && node --check js/audio-analyzer.js"
   },
   "dependencies": {
     "express": "^4.21.2"
