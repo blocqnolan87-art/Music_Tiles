@@ -765,7 +765,7 @@ function spawn(beatNumber=beat,spawnTime=getMediaTime(),forcedLane=null,holdDura
   el.style.left='calc('+((column*25)+2)+'% )';el.style.height=height+'px';
   if(duration>.20)el.innerHTML='<span class="hold-label">MAINTIENS</span>';
   $('tiles').append(el);
-  tiles.push({el,lane:column,y:-height,height,targetY:lineY-height,travelSeconds,created:performance.now(),spawnMediaTime:spawnTime,holdDuration:duration,holdEndTargetMediaTime:spawnTime+travelSeconds+duration,holding:false,holdEndMediaTime:0,holdStartMediaTime:0,holdStartY:0,holdY:0});
+  tiles.push({el,lane:column,y:-height,height,targetY:lineY-height,travelSeconds,created:performance.now(),spawnMediaTime:spawnTime,holdDuration:duration,holdEndTargetMediaTime:spawnTime+travelSeconds+duration,holding:false,holdEndMediaTime:0,holdStartMediaTime:0,holdStartY:0,holdSpeed:0,holdY:0});
  };
  addTile(lane,false,holdDuration,accent,noteRole);
  const doubleBeat=(currentVibe==='electro'||currentVibe==='rock')?3:4;
@@ -800,7 +800,7 @@ function loop(now){
   if(t.pausedHold){t.y=t.holdY??(lineY-t.height);t.el.style.top=t.y+'px';remain.push(t);continue;}
   if(t.holding){
    const holdElapsed=Math.max(0,mediaNow-t.holdStartMediaTime);
-   t.y=t.holdStartY+(lineY/Math.max(.001,t.travelSeconds))*holdElapsed;t.el.style.top=t.y+'px';
+   t.y=Math.min(lineY,t.holdStartY+t.holdSpeed*holdElapsed);t.el.style.top=t.y+'px';
    const left=t.holdEndMediaTime-mediaNow,ratio=Math.max(0,left)/Math.max(.001,t.holdDuration);
    t.el.style.setProperty('--hold-progress',(ratio*100)+'%');
    if(left<-.14){t.el.remove();heldLanes.delete(t.lane);if(loseLife('Tu as dépassé la fin du maintien')){tiles=remain;endGame('Plus de vies');return}continue}
@@ -846,13 +846,13 @@ function hit(lane,pointerY=null){
  if(t.holdDuration>.20&&delta>windowSize){$('feedback').textContent='Prépare-toi… maintiens au passage de la ligne';return;}
  // Grande fenêtre de timing ; un toucher direct sur la tuile reste prioritaire.
  if(delta>windowSize&&!touched){if(loseLife('Timing trop tôt ou trop tard'))endGame('Plus de vies');return}
- if(t.pausedHold){t.pausedHold=false;t.holding=true;t.holdStartY=t.holdY??t.y;t.holdStartMediaTime=getMediaTime();t.holdEndMediaTime=t.holdStartMediaTime+Math.max(.08,t.holdRemaining||t.holdDuration);t.holdDuration=Math.max(.08,t.holdRemaining||t.holdDuration);t.el.classList.add('holding');heldLanes.add(lane);$('feedback').textContent='MAINTIENS…';return}
- if(t.holdDuration>.20){if(t.holding)return;t.holding=true;t.holdStartY=t.y;t.holdStartMediaTime=getMediaTime();t.holdEndMediaTime=t.holdEndTargetMediaTime;t.holdDuration=Math.max(.1,t.holdEndMediaTime-t.holdStartMediaTime);t.el.classList.add('holding');t.el.style.setProperty('--hold-progress','100%');heldLanes.add(lane);$('feedback').textContent='MAINTIENS JUSQU’AU BOUT…';return}
+ if(t.pausedHold){t.pausedHold=false;t.holding=true;t.holdStartY=t.holdY??t.y;t.holdStartMediaTime=getMediaTime();t.holdEndMediaTime=t.holdStartMediaTime+Math.max(.08,t.holdRemaining||t.holdDuration);t.holdDuration=Math.max(.08,t.holdRemaining||t.holdDuration);t.holdSpeed=Math.max(0,(lineY-t.holdStartY)/t.holdDuration);t.el.classList.add('holding');heldLanes.add(lane);$('feedback').textContent='MAINTIENS…';return}
+ if(t.holdDuration>.20){if(t.holding)return;t.holding=true;t.holdStartY=t.y;t.holdStartMediaTime=getMediaTime();t.holdEndMediaTime=t.holdEndTargetMediaTime;t.holdDuration=Math.max(.1,t.holdEndMediaTime-t.holdStartMediaTime);t.holdSpeed=Math.max(0,(lineY-t.holdStartY)/t.holdDuration);t.el.classList.add('holding');t.el.style.setProperty('--hold-progress','100%');heldLanes.add(lane);$('feedback').textContent='MAINTIENS JUSQU’AU BOUT…';return}
  const quality=delta<(mode==='hard'?18:25)?'PERFECT':delta<(mode==='hard'?34:48)?'SUPER':'GOOD';t.el.classList.add(quality.toLowerCase());t.el.remove();tiles=tiles.filter(x=>x!==t);hits++;combo++;score+=quality==='PERFECT'?150:quality==='SUPER'?110:80;if(!localAudioMode)playTileTone(lane,quality);refreshStats();$('feedback').textContent=quality+' · '+combo+' COMBO'+(combo%10===0?' 🔥':'');
  const best=Number(storageGet(BEST)||storageGet('musicTilesBestV1')||0);if(score>best){storageSet(BEST,score);$('best').textContent=score.toLocaleString('fr-FR')}
 }
 function releaseLane(lane){const t=tiles.find(x=>x.lane===lane&&x.holding);if(!t)return;if(paused)return;const error=getMediaTime()-t.holdEndMediaTime;t.holding=false;heldLanes.delete(lane);t.el.classList.remove('holding');t.el.remove();tiles=tiles.filter(x=>x!==t);if(Math.abs(error)<=.14){hits++;combo++;score+=260;refreshStats();$('feedback').textContent='HOLD PARFAIT · '+combo+' COMBO 🔥';const best=Number(storageGet(BEST)||storageGet('musicTilesBestV1')||0);if(score>best){storageSet(BEST,score);$('best').textContent=score.toLocaleString('fr-FR')}}else if(loseLife(error<0?'Tu as relâché trop tôt':'Tu as relâché trop tard'))endGame('Plus de vies');}
-document.querySelectorAll('#hitgrid button').forEach(b=>{b.addEventListener('pointerdown',e=>{e.preventDefault();try{b.setPointerCapture(e.pointerId)}catch(_){}const rect=$('stage').getBoundingClientRect();hit(Number(b.dataset.lane),e.clientY-rect.top)});b.addEventListener('pointerup',()=>releaseLane(Number(b.dataset.lane)));b.addEventListener('pointercancel',()=>releaseLane(Number(b.dataset.lane)));});
+document.querySelectorAll('#hitgrid button').forEach(b=>{b.addEventListener('pointerdown',e=>{e.preventDefault();try{b.setPointerCapture(e.pointerId)}catch(_){}const rect=$('stage').getBoundingClientRect();hit(Number(b.dataset.lane),e.clientY-rect.top)});b.addEventListener('pointerup',()=>releaseLane(Number(b.dataset.lane)));b.addEventListener('pointercancel',()=>{if(document.hidden||paused)return;releaseLane(Number(b.dataset.lane))});});
 const lanes={d:0,f:1,j:2,k:3};document.addEventListener('keydown',e=>{if(e.repeat)return;const lane=lanes[e.key.toLowerCase()];if(lane!==undefined&&!/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName)){e.preventDefault();heldLanes.add(lane);hit(lane)}if(e.code==='Space'&&!/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName)){e.preventDefault();pauseGame()}});
 document.addEventListener('keyup',e=>{const lane=lanes[e.key.toLowerCase()];if(lane!==undefined){releaseLane(lane);heldLanes.delete(lane)}});
 $('startBtn').addEventListener('click',startGame);$('pauseBtn').addEventListener('click',pauseGame);$('stopBtn').addEventListener('click',()=>endGame('Partie arrêtée'));$('restartBtn').addEventListener('click',()=>{if(videoId)startGame()});
