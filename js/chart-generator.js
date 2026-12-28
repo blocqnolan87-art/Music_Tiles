@@ -441,28 +441,52 @@ export function buildChartFromAudioGroups(groups, {
   const notes = [];
   const laneBusyUntil = [-10, -10, -10, -10];
   let idx = 0;
+  const safeStart = Number.isFinite(startTimeSeconds) ? Math.max(0, startTimeSeconds) : 0;
+  const safeDurationSeconds = Number.isFinite(duration) && duration > 0 ? duration : 120;
+  const safeFingerprint = Number.isFinite(fingerprint) ? Math.trunc(fingerprint) : 0;
 
-  const sortedGroups = [...groups].sort((a, b) => a.time - b.time);
+  // Les données d'analyse audio peuvent être incomplètes (fichier court, silence,
+  // décodage partiel). Les filtrer ici évite de propager NaN vers les voies/temps.
+  const sortedGroups = (Array.isArray(groups) ? groups : [])
+    .filter((group) => group && Number.isFinite(group.time) && Array.isArray(group.items))
+    .map((group) => ({
+      time: group.time,
+      items: group.items.filter((event) =>
+        event &&
+        Number.isFinite(event.band) &&
+        Number.isFinite(event.flux) &&
+        Number.isFinite(event.duration ?? 0)
+      ).map((event) => ({
+        band: Math.max(0, Math.min(3, Math.trunc(event.band))),
+        flux: Math.max(0, event.flux),
+        duration: Math.max(0, event.duration ?? 0),
+      })),
+    }))
+    .filter((group) => group.items.length > 0)
+    .sort((a, b) => a.time - b.time);
 
   for (const group of sortedGroups) {
-    if (group.time < startTimeSeconds) continue;
+    if (group.time < safeStart) continue;
     const chosen = group.items.slice().sort((a, b) => b.flux - a.flux).slice(0, maxChord);
     const usedLanes = new Set();
     const maxFlux = Math.max(0.000001, ...group.items.map((it) => it.flux));
 
     chosen.forEach((event, itemIndex) => {
       const maxDur = difficulty === 'hard' ? 1.5 : difficulty === 'normal' ? 1.15 : 0.85;
-      const rawDuration = Math.min(maxDur, Number(event.duration) || 0);
+      const rawDuration = Math.min(maxDur, event.duration);
       const isHold = rawDuration >= 0.28;
       const safeDuration = isHold ? rawDuration : 0;
 
-      const segment = Math.min(7, Math.max(0, Math.floor(group.time / Math.max(0.001, duration / 8))));
-      const laneMap = laneProfiles[segment] || [0, 1, 2, 3];
-      let lane = laneMap[event.band] ?? event.band % 4;
+      const segment = Math.min(7, Math.max(0, Math.floor(group.time / Math.max(0.001, safeDurationSeconds / 8))));
+      const laneMap = Array.isArray(laneProfiles[segment]) ? laneProfiles[segment] : [0, 1, 2, 3];
+      const mappedLane = laneMap[event.band];
+      let lane = Number.isInteger(mappedLane) && mappedLane >= 0 && mappedLane < 4
+        ? mappedLane
+        : event.band;
 
       const intensity = event.flux / maxFlux;
       if (intensity > 0.84 && chosen.length === 1) {
-        lane = (lane + (fingerprint % 3 === 0 ? 1 : 0)) % 4;
+        lane = (lane + (safeFingerprint % 3 === 0 ? 1 : 0)) % 4;
       }
 
       // Trouver une voie libre si la voie cible est occupée par une note longue ou un impact trop proche
@@ -504,7 +528,7 @@ export function buildChartFromAudioGroups(groups, {
   return {
     notes,
     difficulty: profile.id,
-    durationSeconds: duration,
+    durationSeconds: safeDurationSeconds,
     source: 'local-audio-analysis',
   };
 }
