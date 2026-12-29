@@ -86,12 +86,19 @@ export class MusicClock {
   /** Met en pause et fige le temps musical courant. */
   pause(mediaTime = null) {
     if (this.state === 'idle' || this.state === 'ended') return;
-    if (mediaTime !== null && Number.isFinite(mediaTime)) {
-      this.currentTime = Math.max(0, mediaTime);
-      this.lastRawMediaTime = this.currentTime;
-    } else if (this.state === 'playing') {
-      this.currentTime = this._predictTime(this.nowFn());
-    }
+
+    // YouTube can emit PAUSED before getCurrentTime() publishes its final
+    // media-time sample. Preserve the monotonic interpolated position rather
+    // than snapping the gameplay clock backwards to that stale sample.
+    const predicted = this.state === 'playing'
+      ? this._predictTime(this.nowFn())
+      : this.currentTime;
+    const measured = mediaTime !== null && Number.isFinite(mediaTime)
+      ? Math.max(0, mediaTime)
+      : predicted;
+
+    this.currentTime = Math.max(predicted, measured);
+    this.lastRawMediaTime = Math.max(this.lastRawMediaTime, this.currentTime);
     this.anchorMediaTime = this.currentTime;
     this.anchorPerfMs = this.nowFn();
     this.driftRate = 1;
