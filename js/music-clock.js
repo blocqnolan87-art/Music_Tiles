@@ -86,11 +86,24 @@ export class MusicClock {
   /** Met en pause et fige le temps musical courant. */
   pause(mediaTime = null) {
     if (this.state === 'idle' || this.state === 'ended') return;
-    if (mediaTime !== null && Number.isFinite(mediaTime)) {
+    if (this.state === 'playing') {
+      const predicted = this._predictTime(this.nowFn());
+      if (mediaTime !== null && Number.isFinite(mediaTime) && mediaTime >= 0) {
+        const observed = Math.max(0, mediaTime);
+        // YouTube may deliver PAUSED before getCurrentTime() advances to its
+        // final media sample. Ignore a small stale regression, but preserve a
+        // large backward seek reported immediately before pausing.
+        const staleRegression = predicted - observed;
+        this.currentTime = staleRegression > 0 && staleRegression < this.seekThresholdSeconds
+          ? predicted
+          : observed;
+        this.lastRawMediaTime = observed;
+      } else {
+        this.currentTime = predicted;
+      }
+    } else if (mediaTime !== null && Number.isFinite(mediaTime) && mediaTime >= 0) {
       this.currentTime = Math.max(0, mediaTime);
       this.lastRawMediaTime = this.currentTime;
-    } else if (this.state === 'playing') {
-      this.currentTime = this._predictTime(this.nowFn());
     }
     this.anchorMediaTime = this.currentTime;
     this.anchorPerfMs = this.nowFn();

@@ -643,3 +643,20 @@ test('CSS mobile : 4 voies égales, couleurs distinctes, grandes tuiles Classic 
   const cacheMatch = swJs.match(/music-tiles-shell-v(\d+)/);
   assert.ok(cacheMatch && Number(cacheMatch[1]) >= 35, `Cache SW doit être >= v35, trouvé ${swJs.split('\n')[0]}`);
 });
+
+
+test('MusicClock pause ignores a small stale YouTube sample but preserves a real backward seek', () => {
+  const env = createVirtualEnv({ steppedIntervalMs: 1000 });
+  env.setPlaying(true);
+  env.clock.start(0);
+  env.advance(720);
+  env.clock.pause(0.60);
+  assert.ok(Math.abs(env.clock.getRawTime() - 0.72) < 0.001, 'stale sample must not rewind interpolated time');
+  env.advance(5000);
+  assert.ok(Math.abs(env.clock.getRawTime() - 0.72) < 0.001, 'paused clock must remain frozen');
+
+  env.clock.resume(10);
+  env.advance(720);
+  env.clock.pause(8.9);
+  assert.equal(env.clock.getRawTime(), 8.9, 'a large backward jump should remain a seek, not be hidden');
+});
